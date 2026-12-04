@@ -1,0 +1,1275 @@
+import { and, asc, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-orm";
+import {
+  categories,
+  customers,
+  products,
+  purchaseOrderItems,
+  purchaseOrders,
+  saleItems,
+  saleReturnItems,
+  saleReturns,
+  sales,
+  sequences,
+  shifts,
+  staff,
+  stockMovements,
+  storeSettings,
+  suppliers,
+} from "../../drizzle/schema";
+import { getDb } from "../db";
+
+export type PosDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+export async function dbOrThrow(): Promise<PosDb> {
+  const db = await getDb();
+  if (!db) throw new Error("資料庫暫時無法連線");
+  return db;
+}
+
+export const TAIWAN_TIME_ZONE = "Asia/Taipei";
+
+export function taipeiDateString(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: TAIWAN_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function startOfTaipeiDay(dateString = taipeiDateString()): Date {
+  return new Date(`${dateString}T00:00:00+08:00`);
+}
+
+export function endOfTaipeiDay(dateString = taipeiDateString()): Date {
+  return new Date(`${dateString}T23:59:59.999+08:00`);
+}
+
+export function rangeFromDates(start?: string, end?: string) {
+  const from = startOfTaipeiDay(start || taipeiDateString());
+  const to = endOfTaipeiDay(end || start || taipeiDateString());
+  return { from, to };
+}
+
+export function memberTier(totalSpent: number) {
+  if (totalSpent >= 20000) return { key: "diamond", name: "鑽星會員", color: "#5B7FA6" };
+  if (totalSpent >= 8000) return { key: "gold", name: "金星會員", color: "#B98226" };
+  if (totalSpent >= 3000) return { key: "silver", name: "銀星會員", color: "#71808B" };
+  return { key: "regular", name: "一般會員", color: "#7B7164" };
+}
+
+function withTier<T extends { totalSpent: number }>(customer: T) {
+  return { ...customer, tier: memberTier(customer.totalSpent) };
+}
+
+function affectedRows(result: unknown): number {
+  const first = Array.isArray(result) ? result[0] : result;
+  return Number((first as { affectedRows?: number } | null)?.affectedRows ?? 0);
+}
+
+function insertId(result: unknown): number {
+  const first = Array.isArray(result) ? result[0] : result;
+  return Number((first as { insertId?: number } | null)?.insertId ?? 0);
+}
+
+export async function nextNumber(tx: any, key: string, prefix: string) {
+  const [existing] = await tx.select().from(sequences).where(eq(sequences.key, key)).for("update");
+  let next = 1;
+  if (existing) {
+    next = existing.value + 1;
+    await tx.update(sequences).set({ value: next }).where(eq(sequences.key, key));
+  } else {
+    await tx.insert(sequences).values({ key, value: 1 });
+  }
+  const date = taipeiDateString().replaceAll("-", "");
+  return `${prefix}-${date}-${String(next).padStart(4, "0")}`;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Store settings, staff and categories                                       */
+/* -------------------------------------------------------------------------- */
+
+export async function getSettings() {
+  const db = await dbOrThrow();
+  const [settings] = await db.select().from(storeSettings).where(eq(storeSettings.id, 1)).limit(1);
+  if (settings) return settings;
+  await db.insert(storeSettings).values({ id: 1 }).onDuplicateKeyUpdate({ set: { id: 1 } });
+  const [created] = await db.select().from(storeSettings).where(eq(storeSettings.id, 1)).limit(1);
+  return created;
+}
+
+export async function updateSettings(input: Partial<typeof storeSettings.$inferInsert>) {
+  const db = await dbOrThrow();
+  await getSettings();
+  await db.update(storeSettings).set(input).where(eq(storeSettings.id, 1));
+  return getSettings();
+}
+
+export async function listStaff(includeInactive = false) {
+  const db = await dbOrThrow();
+  const query = db.select().from(staff);
+  const rows = includeInactive
+    ? await query.orderBy(asc(staff.id))
+    : await query.where(eq(staff.active, true)).orderBy(asc(staff.id));
+  return rows;
+}
+
+export async function createStaff(input: typeof staff.$inferInsert) {
+  const db = await dbOrThrow();
+  const result = await db.insert(staff).values(input);
+  const [row] = await db.select().from(staff).where(eq(staff.id, insertId(result))).limit(1);
+  return row;
+}
+
+export async function updateStaff(id: number, input: Partial<typeof staff.$inferInsert>) {
+  const db = await dbOrThrow();
+  if (input.active === false) {
+    const [target] = await db.select().from(staff).where(eq(staff.id, id)).limit(1);
+    if (target?.role === "owner") {
+      const activeOwners = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(staff)
+        .where(and(eq(staff.role, "owner"), eq(staff.active, true)));
+      if (Number(activeOwners[0]?.count ?? 0) <= 1) {
+        throw new Error("至少需要保留一位啟用中的店長");
+      }
+    }
+  }
+  await db.update(staff).set(input).where(eq(staff.id, id));
+  const [row] = await db.select().from(staff).where(eq(staff.id, id)).limit(1);
+  return row;
+}
+
+export async function listCategories() {
+  const db = await dbOrThrow();
+  const rows = await db.select().from(categories).orderBy(asc(categories.sortOrder), asc(categories.id));
+  const counts = await db
+    .select({ categoryId: products.categoryId, count: sql<number>`count(*)` })
+    .from(products)
+    .where(eq(products.active, true))
+    .groupBy(products.categoryId);
+  const countMap = new Map(counts.map(row => [row.categoryId, Number(row.count)]));
+  return rows.map(row => ({ ...row, productCount: countMap.get(row.id) ?? 0 }));
+}
+
+export async function createCategory(input: typeof categories.$inferInsert) {
+  const db = await dbOrThrow();
+  const result = await db.insert(categories).values(input);
+  const [row] = await db.select().from(categories).where(eq(categories.id, insertId(result))).limit(1);
+  return row;
+}
+
+export async function updateCategory(id: number, input: Partial<typeof categories.$inferInsert>) {
+  const db = await dbOrThrow();
+  await db.update(categories).set(input).where(eq(categories.id, id));
+  const [row] = await db.select().from(categories).where(eq(categories.id, id)).limit(1);
+  return row;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Products and inventory                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function listProducts(input: {
+  search?: string;
+  categoryId?: number;
+  status?: "active" | "inactive" | "all";
+  lowStock?: boolean;
+  includeInactive?: boolean;
+}) {
+  const db = await dbOrThrow();
+  const filters = [];
+  if (input.search?.trim()) {
+    const term = `%${input.search.trim()}%`;
+    filters.push(or(like(products.name, term), like(products.sku, term), like(products.barcode, term)));
+  }
+  if (input.categoryId) filters.push(eq(products.categoryId, input.categoryId));
+  if (!input.includeInactive && input.status !== "all" && input.status !== "inactive") {
+    filters.push(eq(products.active, true));
+  }
+  if (input.status === "inactive") filters.push(eq(products.active, false));
+  if (input.lowStock) filters.push(lte(products.stock, products.safetyStock));
+
+  const rows = await db
+    .select({
+      product: products,
+      categoryName: categories.name,
+      categoryColor: categories.color,
+    })
+    .from(products)
+    .leftJoin(categories, eq(products.categoryId, categories.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(asc(products.name));
+
+  return rows.map(row => ({
+    ...row.product,
+    categoryName: row.categoryName ?? "未分類",
+    categoryColor: row.categoryColor ?? "#7B7164",
+    margin: row.product.price > 0 ? Math.round(((row.product.price - row.product.cost) / row.product.price) * 100) : 0,
+  }));
+}
+
+export async function getProduct(id: number) {
+  const db = await dbOrThrow();
+  const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
+  return row;
+}
+
+export async function createProduct(input: typeof products.$inferInsert) {
+  const db = await dbOrThrow();
+  const result = await db.insert(products).values(input);
+  const id = insertId(result);
+  await db.insert(stockMovements).values({
+    productId: id,
+    type: "initial",
+    quantity: Number(input.stock ?? 0),
+    beforeStock: 0,
+    afterStock: Number(input.stock ?? 0),
+    reference: "商品建立",
+    note: "建立商品時的初始庫存",
+  });
+  return getProduct(id);
+}
+
+export async function updateProduct(id: number, input: Partial<typeof products.$inferInsert>) {
+  const db = await dbOrThrow();
+  await db.update(products).set(input).where(eq(products.id, id));
+  return getProduct(id);
+}
+
+export async function deleteProduct(id: number) {
+  const db = await dbOrThrow();
+  const [saleRef] = await db.select({ count: sql<number>`count(*)` }).from(saleItems).where(eq(saleItems.productId, id));
+  const [poRef] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(purchaseOrderItems)
+    .where(eq(purchaseOrderItems.productId, id));
+  const referenced = Number(saleRef?.count ?? 0) + Number(poRef?.count ?? 0) > 0;
+  if (referenced) {
+    await db.update(products).set({ active: false }).where(eq(products.id, id));
+    return { deleted: false, archived: true };
+  }
+  await db.delete(products).where(eq(products.id, id));
+  return { deleted: true, archived: false };
+}
+
+export async function inventoryOverview() {
+  const db = await dbOrThrow();
+  const rows = await db
+    .select({
+      product: products,
+      categoryName: categories.name,
+    })
+    .from(products)
+    .leftJoin(categories, eq(products.categoryId, categories.id))
+    .orderBy(asc(products.stock));
+  const active = rows.filter(row => row.product.active);
+  return {
+    products: rows.map(row => ({ ...row.product, categoryName: row.categoryName ?? "未分類" })),
+    summary: {
+      skuCount: active.length,
+      totalUnits: active.reduce((sum, row) => sum + row.product.stock, 0),
+      inventoryValue: active.reduce((sum, row) => sum + row.product.stock * row.product.cost, 0),
+      retailValue: active.reduce((sum, row) => sum + row.product.stock * row.product.price, 0),
+      lowStockCount: active.filter(row => row.product.stock > 0 && row.product.stock <= row.product.safetyStock).length,
+      outOfStockCount: active.filter(row => row.product.stock <= 0).length,
+    },
+  };
+}
+
+export async function adjustStock(input: {
+  productId: number;
+  quantity: number;
+  type: "adjustment" | "damage";
+  note?: string;
+  staffId?: number;
+}) {
+  if (!Number.isInteger(input.quantity) || input.quantity === 0) throw new Error("調整數量必須是大於 0 或小於 0 的整數");
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [product] = await tx.select().from(products).where(eq(products.id, input.productId)).for("update");
+    if (!product) throw new Error("找不到商品");
+    const after = product.stock + input.quantity;
+    if (after < 0) throw new Error(`調整後庫存不可為負數（目前 ${product.stock} ${product.unit}）`);
+    await tx.update(products).set({ stock: after }).where(eq(products.id, product.id));
+    await tx.insert(stockMovements).values({
+      productId: product.id,
+      type: input.type,
+      quantity: input.quantity,
+      beforeStock: product.stock,
+      afterStock: after,
+      reference: input.type === "damage" ? "報損" : "手動盤點",
+      note: input.note?.trim() || null,
+      staffId: input.staffId ?? null,
+    });
+    return { productId: product.id, beforeStock: product.stock, afterStock: after };
+  });
+}
+
+export async function listStockMovements(input: { productId?: number; limit?: number }) {
+  const db = await dbOrThrow();
+  const filters = input.productId ? [eq(stockMovements.productId, input.productId)] : [];
+  const rows = await db
+    .select({
+      movement: stockMovements,
+      productName: products.name,
+      productUnit: products.unit,
+      staffName: staff.name,
+    })
+    .from(stockMovements)
+    .leftJoin(products, eq(stockMovements.productId, products.id))
+    .leftJoin(staff, eq(stockMovements.staffId, staff.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(stockMovements.createdAt))
+    .limit(input.limit ?? 100);
+  return rows.map(row => ({
+    ...row.movement,
+    productName: row.productName ?? "已刪除商品",
+    productUnit: row.productUnit ?? "個",
+    staffName: row.staffName ?? "系統",
+  }));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Customers                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export async function listCustomers(input: { search?: string; tier?: string } = {}) {
+  const db = await dbOrThrow();
+  const filters = [];
+  if (input.search?.trim()) {
+    const term = `%${input.search.trim()}%`;
+    filters.push(or(like(customers.name, term), like(customers.phone, term)));
+  }
+  const rows = await db
+    .select()
+    .from(customers)
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(customers.totalSpent), desc(customers.id));
+  const enriched = rows.map(withTier);
+  return input.tier ? enriched.filter(row => row.tier.key === input.tier) : enriched;
+}
+
+export async function getCustomer(id: number) {
+  const db = await dbOrThrow();
+  const [row] = await db.select().from(customers).where(eq(customers.id, id)).limit(1);
+  if (!row) return null;
+  const recent = await db
+    .select({
+      sale: sales,
+      staffName: staff.name,
+    })
+    .from(sales)
+    .leftJoin(staff, eq(sales.staffId, staff.id))
+    .where(eq(sales.customerId, id))
+    .orderBy(desc(sales.createdAt))
+    .limit(8);
+  return {
+    ...withTier(row),
+    recentSales: recent.map(item => ({ ...item.sale, staffName: item.staffName ?? "店員" })),
+  };
+}
+
+export async function createCustomer(input: typeof customers.$inferInsert) {
+  const db = await dbOrThrow();
+  const phone = input.phone.trim();
+  const [existing] = await db.select().from(customers).where(eq(customers.phone, phone)).limit(1);
+  if (existing) throw new Error("這個手機號碼已經是會員");
+  const result = await db.insert(customers).values({ ...input, phone });
+  const [row] = await db.select().from(customers).where(eq(customers.id, insertId(result))).limit(1);
+  return withTier(row);
+}
+
+export async function updateCustomer(id: number, input: Partial<typeof customers.$inferInsert>) {
+  const db = await dbOrThrow();
+  if (input.phone) {
+    const [existing] = await db.select().from(customers).where(eq(customers.phone, input.phone)).limit(1);
+    if (existing && existing.id !== id) throw new Error("這個手機號碼已經是其他會員");
+  }
+  await db.update(customers).set(input).where(eq(customers.id, id));
+  const [row] = await db.select().from(customers).where(eq(customers.id, id)).limit(1);
+  return row ? withTier(row) : null;
+}
+
+export async function adjustCustomerPoints(id: number, delta: number) {
+  if (!Number.isInteger(delta) || delta === 0) throw new Error("點數調整必須是非零整數");
+  const db = await dbOrThrow();
+  const [row] = await db.select().from(customers).where(eq(customers.id, id)).for("update");
+  if (!row) throw new Error("找不到會員");
+  if (row.points + delta < 0) throw new Error("會員點數不可低於 0");
+  await db.update(customers).set({ points: row.points + delta }).where(eq(customers.id, id));
+  return { points: row.points + delta };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Suppliers and purchase orders                                              */
+/* -------------------------------------------------------------------------- */
+
+export async function listSuppliers(search?: string) {
+  const db = await dbOrThrow();
+  const term = search?.trim() ? `%${search.trim()}%` : null;
+  const rows = await db
+    .select()
+    .from(suppliers)
+    .where(term ? or(like(suppliers.name, term), like(suppliers.contactName, term), like(suppliers.phone, term)) : undefined)
+    .orderBy(desc(suppliers.active), asc(suppliers.name));
+  const open = await db
+    .select({ supplierId: purchaseOrders.supplierId, count: sql<number>`count(*)`, total: sql<number>`coalesce(sum(total),0)` })
+    .from(purchaseOrders)
+    .where(inArray(purchaseOrders.status, ["draft", "ordered"]))
+    .groupBy(purchaseOrders.supplierId);
+  const openMap = new Map(open.map(row => [row.supplierId, row]));
+  return rows.map(row => ({
+    ...row,
+    openPurchaseCount: Number(openMap.get(row.id)?.count ?? 0),
+    openPurchaseTotal: Number(openMap.get(row.id)?.total ?? 0),
+  }));
+}
+
+export async function createSupplier(input: typeof suppliers.$inferInsert) {
+  const db = await dbOrThrow();
+  const result = await db.insert(suppliers).values(input);
+  const [row] = await db.select().from(suppliers).where(eq(suppliers.id, insertId(result))).limit(1);
+  return row;
+}
+
+export async function updateSupplier(id: number, input: Partial<typeof suppliers.$inferInsert>) {
+  const db = await dbOrThrow();
+  await db.update(suppliers).set(input).where(eq(suppliers.id, id));
+  const [row] = await db.select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
+  return row;
+}
+
+export async function listPurchaseOrders(input: { status?: string; search?: string } = {}) {
+  const db = await dbOrThrow();
+  const filters = [];
+  if (input.status && input.status !== "all") filters.push(eq(purchaseOrders.status, input.status as "draft"));
+  if (input.search?.trim()) {
+    const term = `%${input.search.trim()}%`;
+    filters.push(or(like(purchaseOrders.orderNo, term), like(suppliers.name, term)));
+  }
+  const rows = await db
+    .select({
+      order: purchaseOrders,
+      supplierName: suppliers.name,
+      supplierPhone: suppliers.phone,
+    })
+    .from(purchaseOrders)
+    .leftJoin(suppliers, eq(purchaseOrders.supplierId, suppliers.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(purchaseOrders.createdAt));
+  const ids = rows.map(row => row.order.id);
+  const items = ids.length
+    ? await db.select().from(purchaseOrderItems).where(inArray(purchaseOrderItems.purchaseOrderId, ids))
+    : [];
+  return rows.map(row => ({
+    ...row.order,
+    supplierName: row.supplierName ?? "已刪除供應商",
+    supplierPhone: row.supplierPhone,
+    items: items.filter(item => item.purchaseOrderId === row.order.id),
+  }));
+}
+
+export async function getPurchaseOrder(id: number) {
+  const db = await dbOrThrow();
+  const [row] = await db
+    .select({ order: purchaseOrders, supplier: suppliers })
+    .from(purchaseOrders)
+    .leftJoin(suppliers, eq(purchaseOrders.supplierId, suppliers.id))
+    .where(eq(purchaseOrders.id, id))
+    .limit(1);
+  if (!row) return null;
+  const items = await db.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.purchaseOrderId, id));
+  return { ...row.order, supplier: row.supplier, items };
+}
+
+export async function createPurchaseOrder(input: {
+  supplierId: number;
+  expectedDate?: string;
+  notes?: string;
+  staffId?: number;
+  items: { productId: number; quantity: number; unitCost: number }[];
+}) {
+  if (!input.items.length) throw new Error("採購單至少需要一項商品");
+  if (input.items.some(item => !Number.isInteger(item.quantity) || item.quantity <= 0)) {
+    throw new Error("每項採購數量必須是正整數");
+  }
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [supplier] = await tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId)).limit(1);
+    if (!supplier) throw new Error("找不到供應商");
+    const productRows = await tx
+      .select()
+      .from(products)
+      .where(inArray(products.id, input.items.map(item => item.productId)));
+    const productMap = new Map(productRows.map(product => [product.id, product]));
+    for (const item of input.items) {
+      if (!productMap.has(item.productId)) throw new Error("採購單含有不存在的商品");
+      if (item.unitCost < 0) throw new Error("進貨成本不可為負數");
+    }
+    const total = input.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+    const orderNo = await nextNumber(tx, "purchase", "CG");
+    const result = await tx.insert(purchaseOrders).values({
+      orderNo,
+      supplierId: input.supplierId,
+      status: "ordered",
+      subtotal: total,
+      total,
+      expectedDate: input.expectedDate || null,
+      notes: input.notes?.trim() || null,
+      createdBy: input.staffId ?? null,
+    });
+    const orderId = insertId(result);
+    await tx.insert(purchaseOrderItems).values(
+      input.items.map(item => ({
+        purchaseOrderId: orderId,
+        productId: item.productId,
+        productName: productMap.get(item.productId)!.name,
+        quantity: item.quantity,
+        unitCost: item.unitCost,
+        total: item.quantity * item.unitCost,
+      }))
+    );
+    return { id: orderId, orderNo, total };
+  });
+}
+
+export async function receivePurchaseOrder(id: number, staffId?: number) {
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [order] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)).for("update");
+    if (!order) throw new Error("找不到採購單");
+    if (order.status === "received") throw new Error("這張採購單已經收貨");
+    if (order.status === "cancelled") throw new Error("已取消的採購單不可收貨");
+    const items = await tx.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.purchaseOrderId, id));
+    if (!items.length) throw new Error("採購單沒有商品");
+    for (const item of items) {
+      const [product] = await tx.select().from(products).where(eq(products.id, item.productId)).for("update");
+      if (!product) throw new Error(`商品「${item.productName}」已不存在`);
+      const after = product.stock + item.quantity;
+      await tx.update(products).set({ stock: after, cost: item.unitCost > 0 ? item.unitCost : product.cost }).where(eq(products.id, product.id));
+      await tx.insert(stockMovements).values({
+        productId: product.id,
+        type: "purchase",
+        quantity: item.quantity,
+        beforeStock: product.stock,
+        afterStock: after,
+        reference: order.orderNo,
+        note: "採購收貨入庫",
+        staffId: staffId ?? order.createdBy ?? null,
+      });
+    }
+    await tx.update(purchaseOrders).set({ status: "received", receivedAt: new Date() }).where(eq(purchaseOrders.id, id));
+    return { success: true, orderNo: order.orderNo };
+  });
+}
+
+export async function cancelPurchaseOrder(id: number) {
+  const db = await dbOrThrow();
+  const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id)).limit(1);
+  if (!order) throw new Error("找不到採購單");
+  if (order.status === "received") throw new Error("已收貨的採購單不可取消");
+  await db.update(purchaseOrders).set({ status: "cancelled" }).where(eq(purchaseOrders.id, id));
+  return { success: true };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shifts                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function shiftTotals(shiftId: number) {
+  const db = await dbOrThrow();
+  const [salesAgg] = await db
+    .select({
+      count: sql<number>`count(*)`,
+      total: sql<number>`coalesce(sum(${sales.total}),0)`,
+      cash: sql<number>`coalesce(sum(case when ${sales.paymentMethod} = 'cash' then ${sales.total} else 0 end),0)`,
+    })
+    .from(sales)
+    .where(and(eq(sales.shiftId, shiftId), sql`${sales.status} <> 'void'`));
+  const [refundAgg] = await db
+    .select({
+      total: sql<number>`coalesce(sum(${saleReturns.total}),0)`,
+      cash: sql<number>`coalesce(sum(case when ${saleReturns.refundMethod} = 'cash' then ${saleReturns.total} else 0 end),0)`,
+    })
+    .from(saleReturns)
+    .innerJoin(sales, eq(saleReturns.saleId, sales.id))
+    .where(eq(sales.shiftId, shiftId));
+  return {
+    ordersCount: Number(salesAgg?.count ?? 0),
+    totalSales: Number(salesAgg?.total ?? 0) - Number(refundAgg?.total ?? 0),
+    cashSales: Number(salesAgg?.cash ?? 0) - Number(refundAgg?.cash ?? 0),
+    refundsTotal: Number(refundAgg?.total ?? 0),
+    cashRefunds: Number(refundAgg?.cash ?? 0),
+  };
+}
+
+export async function getCurrentShift() {
+  const db = await dbOrThrow();
+  const [row] = await db
+    .select({ shift: shifts, staffName: staff.name, staffColor: staff.color })
+    .from(shifts)
+    .leftJoin(staff, eq(shifts.staffId, staff.id))
+    .where(eq(shifts.status, "open"))
+    .orderBy(desc(shifts.openedAt))
+    .limit(1);
+  if (!row) return null;
+  const totals = await shiftTotals(row.shift.id);
+  return {
+    ...row.shift,
+    staffName: row.staffName ?? "未指定店員",
+    staffColor: row.staffColor ?? "#214E3B",
+    ...totals,
+    expectedCash: row.shift.openingFloat + totals.cashSales,
+  };
+}
+
+export async function openShift(input: { staffId?: number; openingFloat: number; note?: string }) {
+  if (!Number.isInteger(input.openingFloat) || input.openingFloat < 0) throw new Error("零用金必須是 0 以上的整數");
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [existing] = await tx.select().from(shifts).where(eq(shifts.status, "open")).limit(1);
+    if (existing) throw new Error("目前已有進行中的班次，請先關班");
+    const result = await tx.insert(shifts).values({
+      staffId: input.staffId ?? null,
+      openingFloat: input.openingFloat,
+      status: "open",
+      note: input.note?.trim() || null,
+    });
+    return { id: insertId(result) };
+  });
+}
+
+export async function closeShift(input: { shiftId: number; actualCash: number; note?: string }) {
+  if (!Number.isInteger(input.actualCash) || input.actualCash < 0) throw new Error("實點現金必須是 0 以上的整數");
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [shift] = await tx.select().from(shifts).where(eq(shifts.id, input.shiftId)).for("update");
+    if (!shift) throw new Error("找不到班次");
+    if (shift.status !== "open") throw new Error("這個班次已經關閉");
+    const totals = await shiftTotals(shift.id);
+    const expectedCash = shift.openingFloat + totals.cashSales;
+    const difference = input.actualCash - expectedCash;
+    await tx
+      .update(shifts)
+      .set({
+        closingFloat: input.actualCash,
+        actualCash: input.actualCash,
+        expectedCash,
+        difference,
+        totalSales: totals.totalSales,
+        cashSales: totals.cashSales,
+        ordersCount: totals.ordersCount,
+        status: "closed",
+        closedAt: new Date(),
+        note: input.note?.trim() || shift.note,
+      })
+      .where(eq(shifts.id, shift.id));
+    return { expectedCash, actualCash: input.actualCash, difference };
+  });
+}
+
+export async function listShifts(limit = 30) {
+  const db = await dbOrThrow();
+  const rows = await db
+    .select({ shift: shifts, staffName: staff.name })
+    .from(shifts)
+    .leftJoin(staff, eq(shifts.staffId, staff.id))
+    .orderBy(desc(shifts.openedAt))
+    .limit(limit);
+  return rows.map(row => ({ ...row.shift, staffName: row.staffName ?? "未指定店員" }));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sales                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function listSales(input: {
+  search?: string;
+  start?: string;
+  end?: string;
+  paymentMethod?: string;
+  status?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const db = await dbOrThrow();
+  const filters = [];
+  if (input.start || input.end) {
+    const { from, to } = rangeFromDates(input.start, input.end);
+    filters.push(and(gte(sales.createdAt, from), lte(sales.createdAt, to)));
+  }
+  if (input.search?.trim()) {
+    const term = `%${input.search.trim()}%`;
+    filters.push(or(like(sales.saleNo, term), like(customers.name, term), like(customers.phone, term)));
+  }
+  if (input.paymentMethod && input.paymentMethod !== "all") {
+    filters.push(eq(sales.paymentMethod, input.paymentMethod as "cash"));
+  }
+  if (input.status && input.status !== "all") {
+    filters.push(eq(sales.status, input.status as "completed"));
+  }
+  const limit = Math.min(input.limit ?? 50, 200);
+  const rows = await db
+    .select({ sale: sales, customerName: customers.name, customerPhone: customers.phone, staffName: staff.name })
+    .from(sales)
+    .leftJoin(customers, eq(sales.customerId, customers.id))
+    .leftJoin(staff, eq(sales.staffId, staff.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(sales.createdAt))
+    .limit(limit)
+    .offset(input.offset ?? 0);
+  const ids = rows.map(row => row.sale.id);
+  const items = ids.length
+    ? await db
+        .select({
+          saleId: saleItems.saleId,
+          count: sql<number>`count(*)`,
+          quantity: sql<number>`coalesce(sum(${saleItems.quantity}),0)`,
+        })
+        .from(saleItems)
+        .where(inArray(saleItems.saleId, ids))
+        .groupBy(saleItems.saleId)
+    : [];
+  const refunds = ids.length
+    ? await db
+        .select({ saleId: saleReturns.saleId, total: sql<number>`coalesce(sum(${saleReturns.total}),0)` })
+        .from(saleReturns)
+        .where(inArray(saleReturns.saleId, ids))
+        .groupBy(saleReturns.saleId)
+    : [];
+  const itemMap = new Map(items.map(item => [item.saleId, item]));
+  const refundMap = new Map(refunds.map(refund => [refund.saleId, Number(refund.total)]));
+  return rows.map(row => ({
+    ...row.sale,
+    customerName: row.customerName,
+    customerPhone: row.customerPhone,
+    staffName: row.staffName ?? "店員",
+    itemCount: Number(itemMap.get(row.sale.id)?.count ?? 0),
+    itemQuantity: Number(itemMap.get(row.sale.id)?.quantity ?? 0),
+    refundTotal: refundMap.get(row.sale.id) ?? 0,
+  }));
+}
+
+export async function getSale(id: number) {
+  const db = await dbOrThrow();
+  const [row] = await db
+    .select({ sale: sales, customer: customers, staffName: staff.name })
+    .from(sales)
+    .leftJoin(customers, eq(sales.customerId, customers.id))
+    .leftJoin(staff, eq(sales.staffId, staff.id))
+    .where(eq(sales.id, id))
+    .limit(1);
+  if (!row) return null;
+  const items = await db.select().from(saleItems).where(eq(saleItems.saleId, id)).orderBy(asc(saleItems.id));
+  const returns = await db.select().from(saleReturns).where(eq(saleReturns.saleId, id)).orderBy(desc(saleReturns.createdAt));
+  const returnIds = returns.map(item => item.id);
+  const returnItems = returnIds.length
+    ? await db.select().from(saleReturnItems).where(inArray(saleReturnItems.returnId, returnIds))
+    : [];
+  return {
+    ...row.sale,
+    customer: row.customer ? withTier(row.customer) : null,
+    staffName: row.staffName ?? "店員",
+    items,
+    returns: returns.map(item => ({ ...item, items: returnItems.filter(line => line.returnId === item.id) })),
+  };
+}
+
+export type CheckoutItemInput = { productId: number; quantity: number; discountAmount?: number };
+
+export async function createSale(input: {
+  items: CheckoutItemInput[];
+  customerId?: number | null;
+  staffId?: number | null;
+  discountAmount?: number;
+  pointsToRedeem?: number;
+  paymentMethod: "cash" | "card" | "linepay" | "transfer";
+  cashReceived?: number;
+  note?: string;
+}) {
+  if (!input.items.length) throw new Error("購物車是空的");
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const settings = await getSettings();
+    const [openShift] = await tx.select().from(shifts).where(eq(shifts.status, "open")).orderBy(desc(shifts.openedAt)).limit(1);
+    if (!openShift) throw new Error("目前沒有開班，請先到「現金班次」開班再結帳");
+
+    const ids = [...new Set(input.items.map(item => item.productId))];
+    const productRows = await tx.select().from(products).where(inArray(products.id, ids)).for("update");
+    const productMap = new Map(productRows.map(product => [product.id, product]));
+    let subtotal = 0;
+    let itemDiscountTotal = 0;
+    let costTotal = 0;
+    const normalized = input.items.map(item => {
+      const product = productMap.get(item.productId);
+      if (!product) throw new Error("購物車含有不存在的商品");
+      if (!product.active) throw new Error(`「${product.name}」目前未上架`);
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) throw new Error("商品數量必須是正整數");
+      if (item.quantity > product.stock && !settings.allowNegativeStock) {
+        throw new Error(`「${product.name}」庫存不足，只剩 ${product.stock} ${product.unit}`);
+      }
+      const gross = product.price * item.quantity;
+      const discount = Math.max(0, Math.min(Number(item.discountAmount ?? 0), gross));
+      subtotal += gross;
+      itemDiscountTotal += discount;
+      costTotal += product.cost * item.quantity;
+      return { product, quantity: item.quantity, discount, gross, lineTotal: gross - discount };
+    });
+
+    const orderDiscount = Math.max(0, Math.min(Number(input.discountAmount ?? 0), subtotal - itemDiscountTotal));
+    let customer = null;
+    if (input.customerId) {
+      [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId)).for("update");
+      if (!customer) throw new Error("找不到會員");
+    }
+    let pointsToRedeem = Math.max(0, Math.floor(Number(input.pointsToRedeem ?? 0)));
+    if (pointsToRedeem > 0) {
+      if (!customer) throw new Error("使用點數折抵前請先選擇會員");
+      pointsToRedeem = Math.min(pointsToRedeem, customer.points);
+    }
+    const pointsDiscount = pointsToRedeem * settings.pointsValue;
+    const beforePoints = subtotal - itemDiscountTotal - orderDiscount;
+    if (pointsDiscount > beforePoints) throw new Error("點數折抵不可超過應付金額");
+    const total = beforePoints - pointsDiscount;
+    if (total < 0) throw new Error("折扣後金額不可為負數");
+    const taxAmount = Math.round(total - total / (1 + settings.taxRate / 100));
+    const pointsEarned = customer ? Math.floor(total / Math.max(1, settings.pointsRate)) : 0;
+    let cashReceived = Number(input.cashReceived ?? 0);
+    if (input.paymentMethod === "cash") {
+      if (!Number.isInteger(cashReceived) || cashReceived < total) throw new Error("實收現金不足");
+    } else {
+      cashReceived = total;
+    }
+    const changeDue = input.paymentMethod === "cash" ? cashReceived - total : 0;
+
+    const saleNo = await nextNumber(tx, "sale", "XS");
+    const result = await tx.insert(sales).values({
+      saleNo,
+      customerId: input.customerId ?? null,
+      staffId: input.staffId ?? null,
+      shiftId: openShift.id,
+      subtotal,
+      discountAmount: itemDiscountTotal + orderDiscount,
+      pointsDiscount,
+      pointsEarned,
+      taxAmount,
+      total,
+      costTotal,
+      paymentMethod: input.paymentMethod,
+      cashReceived,
+      changeDue,
+      status: "completed",
+      note: input.note?.trim() || null,
+    });
+    const saleId = insertId(result);
+
+    for (const line of normalized) {
+      await tx.insert(saleItems).values({
+        saleId,
+        productId: line.product.id,
+        productName: line.product.name,
+        sku: line.product.sku,
+        quantity: line.quantity,
+        returnedQty: 0,
+        unitPrice: line.product.price,
+        unitCost: line.product.cost,
+        discountAmount: line.discount,
+        lineTotal: line.lineTotal,
+      });
+      const after = line.product.stock - line.quantity;
+      await tx.update(products).set({ stock: after }).where(eq(products.id, line.product.id));
+      await tx.insert(stockMovements).values({
+        productId: line.product.id,
+        type: "sale",
+        quantity: -line.quantity,
+        beforeStock: line.product.stock,
+        afterStock: after,
+        reference: saleNo,
+        note: "銷售出庫",
+        staffId: input.staffId ?? null,
+      });
+    }
+
+    if (customer) {
+      const newPoints = Math.max(0, customer.points - pointsToRedeem + pointsEarned);
+      await tx
+        .update(customers)
+        .set({
+          points: newPoints,
+          totalSpent: customer.totalSpent + total,
+          visitCount: customer.visitCount + 1,
+          lastVisitAt: new Date(),
+        })
+        .where(eq(customers.id, customer.id));
+    }
+
+    await tx
+      .update(shifts)
+      .set({
+        totalSales: sql`${shifts.totalSales} + ${total}`,
+        cashSales: sql`${shifts.cashSales} + ${input.paymentMethod === "cash" ? total : 0}`,
+        ordersCount: sql`${shifts.ordersCount} + 1`,
+      })
+      .where(eq(shifts.id, openShift.id));
+
+    return {
+      id: saleId,
+      saleNo,
+      total,
+      subtotal,
+      discountAmount: itemDiscountTotal + orderDiscount,
+      pointsDiscount,
+      pointsEarned,
+      taxAmount,
+      cashReceived,
+      changeDue,
+      paymentMethod: input.paymentMethod,
+      customerName: customer?.name ?? null,
+      items: normalized.map(line => ({
+        name: line.product.name,
+        quantity: line.quantity,
+        unitPrice: line.product.price,
+        discountAmount: line.discount,
+        lineTotal: line.lineTotal,
+      })),
+    };
+  });
+}
+
+export async function createReturn(input: {
+  saleId: number;
+  items: { saleItemId: number; quantity: number }[];
+  refundMethod: "cash" | "card" | "linepay" | "transfer" | "store_credit";
+  reason?: string;
+  staffId?: number | null;
+}) {
+  const requested = input.items.filter(item => item.quantity > 0);
+  if (!requested.length) throw new Error("請選擇至少一項退貨商品");
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [sale] = await tx.select().from(sales).where(eq(sales.id, input.saleId)).for("update");
+    if (!sale) throw new Error("找不到交易");
+    if (sale.status === "refunded" || sale.status === "void") throw new Error("這筆交易已全額退貨");
+    const saleLines = await tx.select().from(saleItems).where(eq(saleItems.saleId, sale.id));
+    const lineMap = new Map(saleLines.map(line => [line.id, line]));
+    let refundTotal = 0;
+    const normalized: { line: typeof saleItems.$inferSelect; quantity: number; total: number }[] = [];
+    for (const item of requested) {
+      const line = lineMap.get(item.saleItemId);
+      if (!line) throw new Error("退貨商品不屬於這筆交易");
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) throw new Error("退貨數量必須是正整數");
+      const remaining = line.quantity - line.returnedQty;
+      if (item.quantity > remaining) throw new Error(`「${line.productName}」最多只能再退 ${remaining} 件`);
+      const lineRefund = Math.round((line.lineTotal * item.quantity) / line.quantity);
+      refundTotal += lineRefund;
+      normalized.push({ line, quantity: item.quantity, total: lineRefund });
+    }
+    if (refundTotal > sale.total) refundTotal = sale.total;
+
+    const returnNo = await nextNumber(tx, "return", "TH");
+    const result = await tx.insert(saleReturns).values({
+      returnNo,
+      saleId: sale.id,
+      staffId: input.staffId ?? null,
+      total: refundTotal,
+      refundMethod: input.refundMethod,
+      reason: input.reason?.trim() || null,
+    });
+    const returnId = insertId(result);
+
+    for (const item of normalized) {
+      await tx.insert(saleReturnItems).values({
+        returnId,
+        saleItemId: item.line.id,
+        productId: item.line.productId,
+        quantity: item.quantity,
+        unitPrice: item.line.unitPrice,
+        total: item.total,
+      });
+      await tx.update(saleItems).set({ returnedQty: item.line.returnedQty + item.quantity }).where(eq(saleItems.id, item.line.id));
+      if (item.line.productId) {
+        const [product] = await tx.select().from(products).where(eq(products.id, item.line.productId)).for("update");
+        if (product) {
+          const after = product.stock + item.quantity;
+          await tx.update(products).set({ stock: after }).where(eq(products.id, product.id));
+          await tx.insert(stockMovements).values({
+            productId: product.id,
+            type: "return",
+            quantity: item.quantity,
+            beforeStock: product.stock,
+            afterStock: after,
+            reference: returnNo,
+            note: `退貨回補：${sale.saleNo}`,
+            staffId: input.staffId ?? null,
+          });
+        }
+      }
+    }
+
+    const refundedQty = normalized.reduce((sum, item) => sum + item.quantity, 0);
+    const totalQty = saleLines.reduce((sum, line) => sum + line.quantity, 0);
+    const allReturned = saleLines.every(line => {
+      const change = normalized.find(item => item.line.id === line.id)?.quantity ?? 0;
+      return line.returnedQty + change >= line.quantity;
+    });
+    await tx.update(sales).set({ status: allReturned ? "refunded" : "partially_refunded" }).where(eq(sales.id, sale.id));
+
+    if (sale.customerId) {
+      const [customer] = await tx.select().from(customers).where(eq(customers.id, sale.customerId)).for("update");
+      if (customer) {
+        const ratio = totalQty > 0 ? refundedQty / totalQty : 0;
+        const earnedReversal = Math.round(sale.pointsEarned * ratio);
+        const redeemedReturn = Math.round(sale.pointsDiscount * (refundTotal / Math.max(1, sale.total)));
+        const newPoints = Math.max(0, customer.points - earnedReversal + redeemedReturn);
+        await tx
+          .update(customers)
+          .set({
+            points: newPoints,
+            totalSpent: Math.max(0, customer.totalSpent - refundTotal),
+          })
+          .where(eq(customers.id, customer.id));
+      }
+    }
+
+    return { returnNo, total: refundTotal, allReturned };
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dashboard and reports                                                      */
+/* -------------------------------------------------------------------------- */
+
+export async function getDashboard() {
+  const db = await dbOrThrow();
+  const today = taipeiDateString();
+  const { from, to } = rangeFromDates(today, today);
+  const [settings, currentShift, productRows] = await Promise.all([getSettings(), getCurrentShift(), db.select().from(products)]);
+  const todaySales = await db
+    .select({ sale: sales, customerName: customers.name, staffName: staff.name })
+    .from(sales)
+    .leftJoin(customers, eq(sales.customerId, customers.id))
+    .leftJoin(staff, eq(sales.staffId, staff.id))
+    .where(and(gte(sales.createdAt, from), lte(sales.createdAt, to), sql`${sales.status} <> 'void'`))
+    .orderBy(desc(sales.createdAt));
+  const todayReturns = await db
+    .select({ total: saleReturns.total })
+    .from(saleReturns)
+    .where(and(gte(saleReturns.createdAt, from), lte(saleReturns.createdAt, to)));
+  const gross = todaySales.reduce((sum, row) => sum + row.sale.total, 0);
+  const refunds = todayReturns.reduce((sum, row) => sum + row.total, 0);
+  const revenue = gross - refunds;
+  const cost = todaySales.reduce((sum, row) => sum + row.sale.costTotal, 0);
+  const orders = todaySales.length;
+  const averageTicket = orders ? Math.round(revenue / orders) : 0;
+
+  const weekStart = new Date(from);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const weekSales = await db
+    .select({ total: sales.total, createdAt: sales.createdAt })
+    .from(sales)
+    .where(and(gte(sales.createdAt, weekStart), lte(sales.createdAt, to), sql`${sales.status} <> 'void'`));
+  const weekReturns = await db
+    .select({ total: saleReturns.total, createdAt: saleReturns.createdAt })
+    .from(saleReturns)
+    .where(and(gte(saleReturns.createdAt, weekStart), lte(saleReturns.createdAt, to)));
+  const trend = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(from);
+    day.setDate(day.getDate() - (6 - index));
+    const key = taipeiDateString(day);
+    const label = new Intl.DateTimeFormat("zh-TW", { timeZone: TAIWAN_TIME_ZONE, month: "numeric", day: "numeric" }).format(day);
+    const dayRevenue =
+      weekSales.filter(row => taipeiDateString(row.createdAt) === key).reduce((sum, row) => sum + row.total, 0) -
+      weekReturns.filter(row => taipeiDateString(row.createdAt) === key).reduce((sum, row) => sum + row.total, 0);
+    return { date: key, label, revenue: Math.max(0, dayRevenue) };
+  });
+
+  const paymentMap = new Map<string, number>();
+  for (const row of todaySales) {
+    paymentMap.set(row.sale.paymentMethod, (paymentMap.get(row.sale.paymentMethod) ?? 0) + row.sale.total);
+  }
+
+  const todayItems = todaySales.length
+    ? await db
+        .select({ productId: saleItems.productId, productName: saleItems.productName, quantity: saleItems.quantity, lineTotal: saleItems.lineTotal })
+        .from(saleItems)
+        .where(inArray(saleItems.saleId, todaySales.map(row => row.sale.id)))
+    : [];
+  const productMap = new Map<number, { productId: number; name: string; quantity: number; revenue: number }>();
+  for (const item of todayItems) {
+    if (!item.productId) continue;
+    const current = productMap.get(item.productId) ?? { productId: item.productId, name: item.productName, quantity: 0, revenue: 0 };
+    current.quantity += item.quantity;
+    current.revenue += item.lineTotal;
+    productMap.set(item.productId, current);
+  }
+  const topProducts = [...productMap.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 5);
+
+  const lowStock = productRows.filter(product => product.active && product.stock <= product.safetyStock);
+  const pendingPurchases = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(purchaseOrders)
+    .where(inArray(purchaseOrders.status, ["draft", "ordered"]));
+
+  return {
+    date: today,
+    storeName: settings.storeName,
+    metrics: {
+      revenue,
+      gross,
+      refunds,
+      orders,
+      averageTicket,
+      cost,
+      grossProfit: revenue - cost,
+      grossMargin: revenue > 0 ? Math.round(((revenue - cost) / revenue) * 100) : 0,
+    },
+    trend,
+    paymentMix: [...paymentMap.entries()].map(([method, total]) => ({ method, total })),
+    topProducts,
+    lowStock: lowStock.slice(0, 6).map(product => ({
+      id: product.id,
+      name: product.name,
+      stock: product.stock,
+      safetyStock: product.safetyStock,
+      unit: product.unit,
+    })),
+    lowStockCount: lowStock.length,
+    pendingPurchaseCount: Number(pendingPurchases[0]?.count ?? 0),
+    recentSales: todaySales.slice(0, 8).map(row => ({
+      ...row.sale,
+      customerName: row.customerName,
+      staffName: row.staffName ?? "店員",
+    })),
+    currentShift,
+  };
+}
+
+export async function getReports(start: string, end: string) {
+  const db = await dbOrThrow();
+  const { from, to } = rangeFromDates(start, end);
+  const saleRows = await db
+    .select({ sale: sales, customerName: customers.name, staffName: staff.name })
+    .from(sales)
+    .leftJoin(customers, eq(sales.customerId, customers.id))
+    .leftJoin(staff, eq(sales.staffId, staff.id))
+    .where(and(gte(sales.createdAt, from), lte(sales.createdAt, to), sql`${sales.status} <> 'void'`))
+    .orderBy(desc(sales.createdAt));
+  const saleIds = saleRows.map(row => row.sale.id);
+  const items = saleIds.length ? await db.select().from(saleItems).where(inArray(saleItems.saleId, saleIds)) : [];
+  const returnRows = await db
+    .select({ ret: saleReturns, saleNo: sales.saleNo })
+    .from(saleReturns)
+    .leftJoin(sales, eq(saleReturns.saleId, sales.id))
+    .where(and(gte(saleReturns.createdAt, from), lte(saleReturns.createdAt, to)))
+    .orderBy(desc(saleReturns.createdAt));
+  const returnIds = returnRows.map(row => row.ret.id);
+  const returnItems = returnIds.length
+    ? await db
+        .select({ ret: saleReturnItems, cost: saleItems.unitCost, categoryId: products.categoryId })
+        .from(saleReturnItems)
+        .leftJoin(saleItems, eq(saleReturnItems.saleItemId, saleItems.id))
+        .leftJoin(products, eq(saleReturnItems.productId, products.id))
+        .where(inArray(saleReturnItems.returnId, returnIds))
+    : [];
+  const categoryRows = await db.select().from(categories);
+  const categoryMap = new Map(categoryRows.map(category => [category.id, category]));
+
+  const gross = saleRows.reduce((sum, row) => sum + row.sale.total, 0);
+  const discounts = saleRows.reduce((sum, row) => sum + row.sale.discountAmount + row.sale.pointsDiscount, 0);
+  const refunds = returnRows.reduce((sum, row) => sum + row.ret.total, 0);
+  const revenue = gross - refunds;
+  const cost = saleRows.reduce((sum, row) => sum + row.sale.costTotal, 0);
+  const returnCost = returnItems.reduce((sum, item) => sum + Number(item.cost ?? 0) * item.ret.quantity, 0);
+  const netCost = Math.max(0, cost - returnCost);
+  const orders = saleRows.length;
+
+  const dailyMap = new Map<string, number>();
+  for (const row of saleRows) {
+    const key = taipeiDateString(row.sale.createdAt);
+    dailyMap.set(key, (dailyMap.get(key) ?? 0) + row.sale.total);
+  }
+  for (const row of returnRows) {
+    const key = taipeiDateString(row.ret.createdAt);
+    dailyMap.set(key, (dailyMap.get(key) ?? 0) - row.ret.total);
+  }
+  const daily = [];
+  const cursor = new Date(from);
+  let guard = 0;
+  while (cursor <= to && guard < 370) {
+    const key = taipeiDateString(cursor);
+    daily.push({
+      date: key,
+      label: new Intl.DateTimeFormat("zh-TW", { timeZone: TAIWAN_TIME_ZONE, month: "numeric", day: "numeric" }).format(cursor),
+      revenue: Math.max(0, dailyMap.get(key) ?? 0),
+    });
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+
+  const paymentMap = new Map<string, number>();
+  for (const row of saleRows) paymentMap.set(row.sale.paymentMethod, (paymentMap.get(row.sale.paymentMethod) ?? 0) + row.sale.total);
+  for (const row of returnRows) paymentMap.set(row.ret.refundMethod, (paymentMap.get(row.ret.refundMethod) ?? 0) - row.ret.total);
+
+  const productMap = new Map<number, { productId: number; name: string; quantity: number; revenue: number }>();
+  for (const item of items) {
+    if (!item.productId) continue;
+    const current = productMap.get(item.productId) ?? { productId: item.productId, name: item.productName, quantity: 0, revenue: 0 };
+    current.quantity += item.quantity;
+    current.revenue += item.lineTotal;
+    productMap.set(item.productId, current);
+  }
+  for (const item of returnItems) {
+    if (!item.ret.productId) continue;
+    const current = productMap.get(item.ret.productId) ?? { productId: item.ret.productId, name: "退貨商品", quantity: 0, revenue: 0 };
+    current.quantity -= item.ret.quantity;
+    current.revenue -= item.ret.total;
+    productMap.set(item.ret.productId, current);
+  }
+
+  const categoryMapTotals = new Map<number, number>();
+  const productCategories = await db.select({ id: products.id, categoryId: products.categoryId }).from(products);
+  const productCategoryMap = new Map(productCategories.map(product => [product.id, product.categoryId]));
+  for (const item of items) {
+    const categoryId = item.productId ? productCategoryMap.get(item.productId) : null;
+    if (categoryId) categoryMapTotals.set(categoryId, (categoryMapTotals.get(categoryId) ?? 0) + item.lineTotal);
+  }
+  for (const item of returnItems) {
+    const categoryId = item.ret.productId ? productCategoryMap.get(item.ret.productId) : null;
+    if (categoryId) categoryMapTotals.set(categoryId, (categoryMapTotals.get(categoryId) ?? 0) - item.ret.total);
+  }
+
+  return {
+    range: { start, end },
+    metrics: {
+      gross,
+      revenue,
+      refunds,
+      discounts,
+      cost: netCost,
+      grossProfit: revenue - netCost,
+      grossMargin: revenue > 0 ? Math.round(((revenue - netCost) / revenue) * 100) : 0,
+      orders,
+      averageTicket: orders ? Math.round(revenue / orders) : 0,
+      tax: saleRows.reduce((sum, row) => sum + row.sale.taxAmount, 0),
+    },
+    daily,
+    paymentMix: [...paymentMap.entries()].map(([method, total]) => ({ method, total: Math.max(0, total) })),
+    categories: [...categoryMapTotals.entries()]
+      .map(([categoryId, revenue]) => ({
+        name: categoryMap.get(categoryId)?.name ?? "未分類",
+        color: categoryMap.get(categoryId)?.color ?? "#7B7164",
+        revenue: Math.max(0, revenue),
+      }))
+      .filter(item => item.revenue > 0)
+      .sort((a, b) => b.revenue - a.revenue),
+    topProducts: [...productMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 10),
+    returns: returnRows.slice(0, 20).map(row => ({ ...row.ret, saleNo: row.saleNo })),
+    sales: saleRows.map(row => ({
+      ...row.sale,
+      customerName: row.customerName,
+      staffName: row.staffName ?? "店員",
+      refundTotal: returnRows.filter(item => item.ret.saleId === row.sale.id).reduce((sum, item) => sum + item.ret.total, 0),
+    })),
+  };
+}

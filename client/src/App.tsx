@@ -1,41 +1,88 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
+import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { AppShell } from "@/components/pos/AppShell";
+import { BrandMark } from "@/components/pos/BrandMark";
+import Login from "@/pages/Login";
+import { Loader2 } from "lucide-react";
 
-// NOTE: About pages
-// - When the app has many pages, lazy-load them instead of importing each one above:
-//   `const Foo = lazy(() => import("./pages/Foo"))`, and wrap `<Switch>` in `<Suspense>`
-// - A page imported above is fetched on every load, and Preview requests each source file
-//   separately, so the number of requests grows with the number of pages
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Pos = lazy(() => import("./pages/Pos"));
+const Sales = lazy(() => import("./pages/Sales"));
+const Products = lazy(() => import("./pages/Products"));
+const Inventory = lazy(() => import("./pages/Inventory"));
+const Customers = lazy(() => import("./pages/Customers"));
+const Suppliers = lazy(() => import("./pages/Suppliers"));
+const Purchases = lazy(() => import("./pages/Purchases"));
+const Shifts = lazy(() => import("./pages/Shifts"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Settings = lazy(() => import("./pages/Settings"));
 
-function Router() {
-  // make sure to consider if you need authentication for certain routes
+function Splash() {
   return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
+    <div className="grid min-h-screen place-items-center bg-[#FBF7F0]">
+      <div className="flex flex-col items-center gap-5">
+        <BrandMark size={64} className="animate-soft-pulse rounded-full" />
+        <div className="flex items-center gap-2 text-xs font-medium text-[#7B7164]">
+          <Loader2 className="size-3.5 animate-spin" />
+          正在整理今天的門市…
+        </div>
+      </div>
+    </div>
   );
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
+function PageFallback() {
+  return (
+    <div className="grid min-h-[55vh] place-items-center">
+      <div className="flex flex-col items-center gap-3">
+        <BrandMark size={42} />
+        <div className="flex items-center gap-2 text-[11px] text-[#8A8073]">
+          <Loader2 className="size-3.5 animate-spin" />
+          正在翻開這一頁…
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Router() {
+  const { user, loading } = useAuth();
+  if (loading) return <Splash />;
+  if (!user) return <Login />;
+
+  return (
+    <AppShell>
+      <Suspense fallback={<PageFallback />}>
+        <Switch>
+          <Route path="/" component={Dashboard} />
+          <Route path="/pos" component={Pos} />
+          <Route path="/sales" component={Sales} />
+          <Route path="/products" component={Products} />
+          <Route path="/inventory" component={Inventory} />
+          <Route path="/customers" component={Customers} />
+          <Route path="/suppliers" component={Suppliers} />
+          <Route path="/purchases" component={Purchases} />
+          <Route path="/shifts" component={Shifts} />
+          <Route path="/reports" component={Reports} />
+          <Route path="/settings" component={Settings} />
+          <Route path="/404" component={NotFound} />
+          <Route component={NotFound} />
+        </Switch>
+      </Suspense>
+    </AppShell>
+  );
+}
 
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />

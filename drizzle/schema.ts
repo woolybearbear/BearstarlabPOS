@@ -1,17 +1,21 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  boolean,
+  index,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/mysql-core";
 
 /**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
+ * Core user table backing the Manus OAuth flow.
+ * POS staff attribution uses the separate `staff` table below.
  */
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +29,286 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+export const staff = mysqlTable("staff", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 80 }).notNull(),
+  role: mysqlEnum("role", ["owner", "manager", "cashier"]).default("cashier").notNull(),
+  phone: varchar("phone", { length: 32 }),
+  color: varchar("color", { length: 16 }).default("#214E3B").notNull(),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const categories = mysqlTable("categories", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 80 }).notNull(),
+  color: varchar("color", { length: 16 }).default("#214E3B").notNull(),
+  icon: varchar("icon", { length: 32 }).default("Package").notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const products = mysqlTable(
+  "products",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    name: varchar("name", { length: 160 }).notNull(),
+    sku: varchar("sku", { length: 64 }).notNull(),
+    barcode: varchar("barcode", { length: 64 }),
+    categoryId: int("categoryId"),
+    price: int("price").default(0).notNull(),
+    cost: int("cost").default(0).notNull(),
+    stock: int("stock").default(0).notNull(),
+    safetyStock: int("safetyStock").default(5).notNull(),
+    unit: varchar("unit", { length: 16 }).default("個").notNull(),
+    description: text("description"),
+    emoji: varchar("emoji", { length: 16 }).default("🐹").notNull(),
+    active: boolean("active").default(true).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => ({
+    skuUnique: uniqueIndex("products_sku_unique").on(table.sku),
+    barcodeUnique: uniqueIndex("products_barcode_unique").on(table.barcode),
+    categoryIdx: index("products_category_idx").on(table.categoryId),
+    activeIdx: index("products_active_idx").on(table.active),
+  })
+);
+
+export const customers = mysqlTable(
+  "customers",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    name: varchar("name", { length: 80 }).notNull(),
+    phone: varchar("phone", { length: 32 }).notNull(),
+    birthday: varchar("birthday", { length: 10 }),
+    points: int("points").default(0).notNull(),
+    totalSpent: int("totalSpent").default(0).notNull(),
+    visitCount: int("visitCount").default(0).notNull(),
+    notes: text("notes"),
+    lastVisitAt: timestamp("lastVisitAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => ({
+    phoneUnique: uniqueIndex("customers_phone_unique").on(table.phone),
+  })
+);
+
+export const suppliers = mysqlTable("suppliers", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  contactName: varchar("contactName", { length: 80 }),
+  phone: varchar("phone", { length: 32 }),
+  email: varchar("email", { length: 160 }),
+  address: varchar("address", { length: 255 }),
+  notes: text("notes"),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const purchaseOrders = mysqlTable(
+  "purchaseOrders",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    orderNo: varchar("orderNo", { length: 32 }).notNull(),
+    supplierId: int("supplierId").notNull(),
+    status: mysqlEnum("status", ["draft", "ordered", "received", "cancelled"]).default("ordered").notNull(),
+    subtotal: int("subtotal").default(0).notNull(),
+    total: int("total").default(0).notNull(),
+    expectedDate: varchar("expectedDate", { length: 10 }),
+    receivedAt: timestamp("receivedAt"),
+    notes: text("notes"),
+    createdBy: int("createdBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => ({
+    orderNoUnique: uniqueIndex("purchase_orders_no_unique").on(table.orderNo),
+    supplierIdx: index("purchase_orders_supplier_idx").on(table.supplierId),
+    statusIdx: index("purchase_orders_status_idx").on(table.status),
+  })
+);
+
+export const purchaseOrderItems = mysqlTable(
+  "purchaseOrderItems",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    purchaseOrderId: int("purchaseOrderId").notNull(),
+    productId: int("productId").notNull(),
+    productName: varchar("productName", { length: 160 }).notNull(),
+    quantity: int("quantity").default(0).notNull(),
+    unitCost: int("unitCost").default(0).notNull(),
+    total: int("total").default(0).notNull(),
+  },
+  table => ({
+    purchaseIdx: index("purchase_items_purchase_idx").on(table.purchaseOrderId),
+  })
+);
+
+export const sales = mysqlTable(
+  "sales",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    saleNo: varchar("saleNo", { length: 32 }).notNull(),
+    customerId: int("customerId"),
+    staffId: int("staffId"),
+    shiftId: int("shiftId"),
+    subtotal: int("subtotal").default(0).notNull(),
+    discountAmount: int("discountAmount").default(0).notNull(),
+    pointsDiscount: int("pointsDiscount").default(0).notNull(),
+    pointsEarned: int("pointsEarned").default(0).notNull(),
+    taxAmount: int("taxAmount").default(0).notNull(),
+    total: int("total").default(0).notNull(),
+    costTotal: int("costTotal").default(0).notNull(),
+    paymentMethod: mysqlEnum("paymentMethod", ["cash", "card", "linepay", "transfer"]).default("cash").notNull(),
+    cashReceived: int("cashReceived").default(0).notNull(),
+    changeDue: int("changeDue").default(0).notNull(),
+    status: mysqlEnum("status", ["completed", "partially_refunded", "refunded", "void"]).default("completed").notNull(),
+    note: text("note"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => ({
+    saleNoUnique: uniqueIndex("sales_no_unique").on(table.saleNo),
+    customerIdx: index("sales_customer_idx").on(table.customerId),
+    createdAtIdx: index("sales_created_at_idx").on(table.createdAt),
+    statusIdx: index("sales_status_idx").on(table.status),
+  })
+);
+
+export const saleItems = mysqlTable(
+  "saleItems",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    saleId: int("saleId").notNull(),
+    productId: int("productId"),
+    productName: varchar("productName", { length: 160 }).notNull(),
+    sku: varchar("sku", { length: 64 }).notNull(),
+    quantity: int("quantity").default(0).notNull(),
+    returnedQty: int("returnedQty").default(0).notNull(),
+    unitPrice: int("unitPrice").default(0).notNull(),
+    unitCost: int("unitCost").default(0).notNull(),
+    discountAmount: int("discountAmount").default(0).notNull(),
+    lineTotal: int("lineTotal").default(0).notNull(),
+  },
+  table => ({
+    saleIdx: index("sale_items_sale_idx").on(table.saleId),
+    productIdx: index("sale_items_product_idx").on(table.productId),
+  })
+);
+
+export const saleReturns = mysqlTable(
+  "saleReturns",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    returnNo: varchar("returnNo", { length: 32 }).notNull(),
+    saleId: int("saleId").notNull(),
+    staffId: int("staffId"),
+    total: int("total").default(0).notNull(),
+    refundMethod: mysqlEnum("refundMethod", ["cash", "card", "linepay", "transfer", "store_credit"]).default("cash").notNull(),
+    reason: text("reason"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => ({
+    returnNoUnique: uniqueIndex("returns_no_unique").on(table.returnNo),
+    saleIdx: index("returns_sale_idx").on(table.saleId),
+  })
+);
+
+export const saleReturnItems = mysqlTable(
+  "saleReturnItems",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    returnId: int("returnId").notNull(),
+    saleItemId: int("saleItemId").notNull(),
+    productId: int("productId"),
+    quantity: int("quantity").default(0).notNull(),
+    unitPrice: int("unitPrice").default(0).notNull(),
+    total: int("total").default(0).notNull(),
+  },
+  table => ({
+    returnIdx: index("return_items_return_idx").on(table.returnId),
+  })
+);
+
+export const stockMovements = mysqlTable(
+  "stockMovements",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    productId: int("productId").notNull(),
+    type: mysqlEnum("type", ["initial", "sale", "return", "purchase", "adjustment", "damage"]).notNull(),
+    quantity: int("quantity").notNull(),
+    beforeStock: int("beforeStock").default(0).notNull(),
+    afterStock: int("afterStock").default(0).notNull(),
+    reference: varchar("reference", { length: 64 }),
+    note: text("note"),
+    staffId: int("staffId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => ({
+    productIdx: index("stock_movements_product_idx").on(table.productId),
+    createdAtIdx: index("stock_movements_created_at_idx").on(table.createdAt),
+  })
+);
+
+export const shifts = mysqlTable(
+  "shifts",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    staffId: int("staffId"),
+    openingFloat: int("openingFloat").default(0).notNull(),
+    closingFloat: int("closingFloat"),
+    expectedCash: int("expectedCash"),
+    actualCash: int("actualCash"),
+    difference: int("difference"),
+    totalSales: int("totalSales").default(0).notNull(),
+    cashSales: int("cashSales").default(0).notNull(),
+    ordersCount: int("ordersCount").default(0).notNull(),
+    status: mysqlEnum("status", ["open", "closed"]).default("open").notNull(),
+    openedAt: timestamp("openedAt").defaultNow().notNull(),
+    closedAt: timestamp("closedAt"),
+    note: text("note"),
+  },
+  table => ({
+    statusIdx: index("shifts_status_idx").on(table.status),
+  })
+);
+
+export const storeSettings = mysqlTable("storeSettings", {
+  id: int("id").primaryKey(),
+  storeName: varchar("storeName", { length: 120 }).default("熊星研所").notNull(),
+  taxId: varchar("taxId", { length: 32 }).default("").notNull(),
+  phone: varchar("phone", { length: 32 }).default("").notNull(),
+  address: varchar("address", { length: 255 }).default("").notNull(),
+  receiptFooter: text("receiptFooter"),
+  taxRate: int("taxRate").default(5).notNull(),
+  pointsRate: int("pointsRate").default(100).notNull(),
+  pointsValue: int("pointsValue").default(1).notNull(),
+  lowStockThreshold: int("lowStockThreshold").default(5).notNull(),
+  allowNegativeStock: boolean("allowNegativeStock").default(false).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const sequences = mysqlTable("sequences", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  value: int("value").default(0).notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Staff = typeof staff.$inferSelect;
+export type Category = typeof categories.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type Supplier = typeof suppliers.$inferSelect;
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type Sale = typeof sales.$inferSelect;
+export type SaleItem = typeof saleItems.$inferSelect;
+export type SaleReturn = typeof saleReturns.$inferSelect;
+export type SaleReturnItem = typeof saleReturnItems.$inferSelect;
+export type StockMovement = typeof stockMovements.$inferSelect;
+export type Shift = typeof shifts.$inferSelect;
+export type StoreSettings = typeof storeSettings.$inferSelect;
