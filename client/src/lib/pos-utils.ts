@@ -115,7 +115,7 @@ export function customerTier(totalSpent: number) {
   if (totalSpent >= 20000) return { key: "diamond", name: "鑽星會員", color: "#5B7FA6" };
   if (totalSpent >= 8000) return { key: "gold", name: "金星會員", color: "#B98226" };
   if (totalSpent >= 3000) return { key: "silver", name: "銀星會員", color: "#71808B" };
-  return { key: "regular", name: "一般會員", color: "#7B7164" };
+  return { key: "regular", name: "一般會員", color: "#7A6A5A" };
 }
 
 export function initials(name: string | null | undefined): string {

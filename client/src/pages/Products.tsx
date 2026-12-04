@@ -137,19 +137,19 @@ function ProductDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] p-0 sm:max-w-2xl thin-scrollbar">
-        <DialogHeader className="border-b border-[#EEE6DA] px-6 pb-4 pt-6">
-          <DialogTitle className="font-serif text-2xl text-[#2B3D34]">{product ? "編輯商品" : "新增商品"}</DialogTitle>
+      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-2xl thin-scrollbar">
+        <DialogHeader className="border-b border-[#F5EFE6] px-6 pb-4 pt-6">
+          <DialogTitle className="font-serif text-2xl text-[#5C4A3A]">{product ? "編輯商品" : "新增商品"}</DialogTitle>
           <DialogDescription>{product ? "調整售價、分類或上架狀態。" : "把店裡的新好物放進系統，開始被看見。"}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 px-6 py-5">
           <div className="flex items-start gap-4">
-            <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#F7F1E7] text-3xl">{draft.emoji}</div>
+            <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#EAF4FA] text-3xl">{draft.emoji}</div>
             <div className="flex-1">
-              <Label className="text-[11px] text-[#7B7164]">商品圖示</Label>
+              <Label className="text-[11px] text-[#7A6A5A]">商品圖示</Label>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {emojiChoices.map(emoji => (
-                  <button key={emoji} onClick={() => setDraft({ ...draft, emoji })} className={cn("grid size-8 place-items-center rounded-lg text-lg transition-colors", draft.emoji === emoji ? "bg-[#214E3B]" : "bg-[#F3EEE5] hover:bg-[#E8E0D4]")}>{emoji}</button>
+                  <button key={emoji} onClick={() => setDraft({ ...draft, emoji })} className={cn("grid size-8 place-items-center rounded-lg text-lg transition-colors", draft.emoji === emoji ? "bg-[#5FA0BE]" : "bg-[#F5EFE6] hover:bg-[#E8E0D4]")}>{emoji}</button>
                 ))}
               </div>
             </div>
@@ -173,7 +173,7 @@ function ProductDialog({
               <select
                 value={draft.categoryId ?? ""}
                 onChange={event => setDraft({ ...draft, categoryId: event.target.value ? Number(event.target.value) : null })}
-                className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus:border-[#214E3B]"
+                className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus:border-[#5FA0BE]"
               >
                 <option value="">未分類</option>
                 {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
@@ -193,7 +193,7 @@ function ProductDialog({
             </div>
             <div>
               <Label>{product ? "目前庫存（請至庫存頁調整）" : "初始庫存"}</Label>
-              <Input type="number" min={0} value={draft.stock || ""} disabled={Boolean(product)} onChange={event => setDraft({ ...draft, stock: Number(event.target.value) || 0 })} className="mt-1.5 font-display disabled:bg-[#F3EEE5]" />
+              <Input type="number" min={0} value={draft.stock || ""} disabled={Boolean(product)} onChange={event => setDraft({ ...draft, stock: Number(event.target.value) || 0 })} className="mt-1.5 font-display disabled:bg-[#F5EFE6]" />
             </div>
             <div>
               <Label>安全庫存</Label>
@@ -204,22 +204,22 @@ function ProductDialog({
               <Textarea value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} className="mt-1.5 min-h-20" placeholder="材質、適用對象、使用方式…" />
             </div>
             {product && (
-              <label className="flex items-center gap-2 text-sm text-[#4E5B54] sm:col-span-2">
-                <input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} className="size-4 accent-[#214E3B]" />
+              <label className="flex items-center gap-2 text-sm text-[#7A6A5A] sm:col-span-2">
+                <input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} className="size-4 accent-[#5FA0BE]" />
                 在收銀台顯示這項商品
               </label>
             )}
           </div>
           {draft.price > 0 && (
-            <div className="rounded-xl bg-[#FBF7F0] px-3 py-2 text-[11px] text-[#7B7164]">
-              預估毛利率 <span className="font-display font-bold text-[#214E3B]">{Math.round(((draft.price - draft.cost) / draft.price) * 100)}%</span>
-              <span className="ml-2 text-[#B0A595]">每件毛利 {formatMoney(draft.price - draft.cost)}</span>
+            <div className="rounded-xl bg-[#FBF8F2] px-3 py-2 text-[11px] text-[#7A6A5A]">
+              預估毛利率 <span className="font-display font-bold text-[#5FA0BE]">{Math.round(((draft.price - draft.cost) / draft.price) * 100)}%</span>
+              <span className="ml-2 text-[#B0A090]">每件毛利 {formatMoney(draft.price - draft.cost)}</span>
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-[#EEE6DA] px-6 py-4">
-          <Button variant="outline" className="rounded-full border-[#DED3C3]" onClick={() => onOpenChange(false)}>取消</Button>
-          <Button onClick={submit} disabled={pending} className="rounded-full bg-[#214E3B] px-6">{pending ? "儲存中…" : product ? "儲存變更" : "建立商品"}</Button>
+        <div className="flex justify-end gap-2 border-t border-[#F5EFE6] px-6 py-4">
+          <Button variant="outline" className="rounded-full border-[#E8DDD0]" onClick={() => onOpenChange(false)}>取消</Button>
+          <Button onClick={submit} disabled={pending} className="rounded-full bg-[#5FA0BE] px-6">{pending ? "儲存中…" : product ? "儲存變更" : "建立商品"}</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -229,7 +229,7 @@ function ProductDialog({
 function CategoryDialog({ open, onOpenChange, categories }: { open: boolean; onOpenChange: (open: boolean) => void; categories: CategoryRow[] }) {
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#214E3B");
+  const [color, setColor] = useState("#5FA0BE");
   const createMutation = trpc.pos.categories.create.useMutation({
     onSuccess: () => {
       setName("");
@@ -240,26 +240,26 @@ function CategoryDialog({ open, onOpenChange, categories }: { open: boolean; onO
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] sm:max-w-md">
+      <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">商品分類</DialogTitle>
           <DialogDescription>讓商品在收銀台上更容易被找到。</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
           {categories.map(category => (
-            <div key={category.id} className="flex items-center gap-3 rounded-xl border border-[#EEE6DA] px-3 py-2.5">
+            <div key={category.id} className="flex items-center gap-3 rounded-xl border border-[#F5EFE6] px-3 py-2.5">
               <span className="size-3 rounded-full" style={{ backgroundColor: category.color }} />
-              <span className="flex-1 text-xs font-medium text-[#3B4A43]">{category.name}</span>
-              <span className="text-[10px] text-[#A79C8D]">{category.productCount} 項</span>
+              <span className="flex-1 text-xs font-medium text-[#5C4A3A]">{category.name}</span>
+              <span className="text-[10px] text-[#B0A090]">{category.productCount} 項</span>
             </div>
           ))}
         </div>
-        <div className="rounded-xl bg-[#FBF7F0] p-3">
-          <Label className="text-[11px] text-[#7B7164]">新增分類</Label>
+        <div className="rounded-xl bg-[#FBF8F2] p-3">
+          <Label className="text-[11px] text-[#7A6A5A]">新增分類</Label>
           <div className="mt-2 flex gap-2">
             <input type="color" value={color} onChange={event => setColor(event.target.value)} className="size-9 rounded-lg border-0 bg-transparent p-0" />
             <Input value={name} onChange={event => setName(event.target.value)} placeholder="分類名稱" className="h-9 flex-1 bg-white" />
-            <Button size="sm" className="h-9 rounded-lg bg-[#214E3B]" disabled={!name.trim() || createMutation.isPending} onClick={() => createMutation.mutate({ name, color })}>新增</Button>
+            <Button size="sm" className="h-9 rounded-lg bg-[#5FA0BE]" disabled={!name.trim() || createMutation.isPending} onClick={() => createMutation.mutate({ name, color })}>新增</Button>
           </div>
         </div>
       </DialogContent>
@@ -313,11 +313,11 @@ export default function Products() {
         description="從主食到躲避屋，把每一項商品的價格、成本與庫存放在同一個地方。"
         actions={
           <>
-            <Button variant="outline" className="rounded-full border-[#DED3C3] bg-[#FFFDF8]" onClick={() => setCategoryOpen(true)}>
+            <Button variant="outline" className="rounded-full border-[#E8DDD0] bg-[#FFFDF8]" onClick={() => setCategoryOpen(true)}>
               <Layers3 className="size-4" />
               分類管理
             </Button>
-            <Button className="rounded-full bg-[#214E3B]" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Button className="rounded-full bg-[#5FA0BE]" onClick={() => { setEditing(null); setDialogOpen(true); }}>
               <PackagePlus className="size-4" />
               新增商品
             </Button>
@@ -333,26 +333,26 @@ export default function Products() {
       </div>
 
       <SectionCard>
-        <div className="flex flex-col gap-3 border-b border-[#F0E9DE] p-4 sm:p-5 xl:flex-row xl:items-center">
+        <div className="flex flex-col gap-3 border-b border-[#F5EFE6] p-4 sm:p-5 xl:flex-row xl:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#A79C8D]" />
-            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋商品、SKU 或條碼…" className="h-10 rounded-xl bg-[#FBF7F0] pl-10" />
+            <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#B0A090]" />
+            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋商品、SKU 或條碼…" className="h-10 rounded-xl bg-[#FBF8F2] pl-10" />
           </div>
           <div className="flex flex-wrap gap-2">
             {(["active", "inactive", "all"] as const).map(value => (
-              <button key={value} onClick={() => setStatus(value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", status === value ? "bg-[#214E3B] text-[#FFF8EC]" : "bg-[#F3EEE5] text-[#7B7164]")}>
+              <button key={value} onClick={() => setStatus(value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", status === value ? "bg-[#5FA0BE] text-[#FFFDF8]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>
                 {value === "active" ? "上架中" : value === "inactive" ? "已下架" : "全部"}
               </button>
             ))}
-            <button onClick={() => setLowStock(value => !value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", lowStock ? "bg-[#F8E5DF] text-[#B65749]" : "bg-[#F3EEE5] text-[#7B7164]")}>
+            <button onClick={() => setLowStock(value => !value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", lowStock ? "bg-[#F8E5DF] text-[#B65749]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>
               只看低庫存
             </button>
           </div>
         </div>
         <div className="flex gap-2 overflow-x-auto px-4 py-3 no-scrollbar sm:px-5">
-          <button onClick={() => setCategoryId(null)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold", !categoryId ? "bg-[#F2B84B] text-[#2D351F]" : "bg-[#F3EEE5] text-[#7B7164]")}>全部分類</button>
+          <button onClick={() => setCategoryId(null)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold", !categoryId ? "bg-[#F5C842] text-[#5C4A3A]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>全部分類</button>
           {categories?.map(category => (
-            <button key={category.id} onClick={() => setCategoryId(categoryId === category.id ? null : category.id)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold", categoryId === category.id ? "bg-[#F2B84B] text-[#2D351F]" : "bg-[#F3EEE5] text-[#7B7164]")}>
+            <button key={category.id} onClick={() => setCategoryId(categoryId === category.id ? null : category.id)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold", categoryId === category.id ? "bg-[#F5C842] text-[#5C4A3A]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>
               {category.name} <span className="ml-1 opacity-60">{category.productCount}</span>
             </button>
           ))}
@@ -364,7 +364,7 @@ export default function Products() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
-                <tr className="border-y border-[#F0E9DE] text-left text-[10px] uppercase tracking-wide text-[#A79C8D]">
+                <tr className="border-y border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]">
                   <th className="px-5 py-3 font-medium">商品</th>
                   <th className="px-3 py-3 font-medium">分類</th>
                   <th className="px-3 py-3 text-right font-medium">售價</th>
@@ -376,17 +376,17 @@ export default function Products() {
               </thead>
               <tbody>
                 {products.map(product => (
-                  <tr key={product.id} className="border-b border-[#F3EDE3] transition-colors hover:bg-[#FBF7F0]/60">
+                  <tr key={product.id} className="border-b border-[#F3EDE3] transition-colors hover:bg-[#FBF8F2]/60">
                     <td className="min-w-[220px] px-5 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="grid size-10 place-items-center rounded-xl bg-[#F7F1E7] text-lg">{product.emoji}</div>
+                        <div className="grid size-10 place-items-center rounded-xl bg-[#EAF4FA] text-lg">{product.emoji}</div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="max-w-[260px] truncate text-xs font-semibold text-[#3B4A43]">{product.name}</span>
-                            {!product.active && <span className="rounded-full bg-[#F3EEE5] px-1.5 py-0.5 text-[8px] text-[#8A8073]">已下架</span>}
+                            <span className="max-w-[260px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</span>
+                            {!product.active && <span className="rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[8px] text-[#8B7765]">已下架</span>}
                           </div>
                           <div
-                            className="mt-0.5 max-w-[180px] truncate whitespace-nowrap font-display text-[9px] text-[#A79C8D]"
+                            className="mt-0.5 max-w-[180px] truncate whitespace-nowrap font-display text-[9px] text-[#B0A090]"
                             title={`${product.sku}${product.barcode ? ` · ${product.barcode}` : ""}`}
                           >
                             {product.sku}{product.barcode ? ` · ${product.barcode}` : ""}
@@ -396,13 +396,13 @@ export default function Products() {
                     </td>
                     <td className="px-3 py-3"><span className="rounded-full px-2 py-1 text-[10px] font-medium" style={{ backgroundColor: `${product.categoryColor}18`, color: product.categoryColor }}>{product.categoryName}</span></td>
                     <td className="px-3 py-3 text-right font-display text-xs font-semibold tabular-nums">{formatMoney(product.price)}</td>
-                    <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#8A8073]">{formatMoney(product.cost)}</td>
+                    <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#8B7765]">{formatMoney(product.cost)}</td>
                     <td className="px-3 py-3 text-right"><span className={cn("font-display text-xs font-semibold tabular-nums", product.margin >= 40 ? "text-[#2C6044]" : "text-[#986A1E]")}>{product.margin}%</span></td>
                     <td className="px-3 py-3 text-center"><StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} /></td>
                     <td className="px-5 py-3 text-right">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => { setEditing(product); setDialogOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8A8073] hover:bg-[#F3EEE5] hover:text-[#214E3B]" aria-label="編輯"><Pencil className="size-3.5" /></button>
-                        <button onClick={() => setDeleting(product)} className="grid size-8 place-items-center rounded-full text-[#B0A595] hover:bg-[#F9E7E2] hover:text-[#B65749]" aria-label="刪除"><Trash2 className="size-3.5" /></button>
+                        <button onClick={() => { setEditing(product); setDialogOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8B7765] hover:bg-[#F5EFE6] hover:text-[#5FA0BE]" aria-label="編輯"><Pencil className="size-3.5" /></button>
+                        <button onClick={() => setDeleting(product)} className="grid size-8 place-items-center rounded-full text-[#B0A090] hover:bg-[#F9E7E2] hover:text-[#B65749]" aria-label="刪除"><Trash2 className="size-3.5" /></button>
                       </div>
                     </td>
                   </tr>
@@ -411,7 +411,7 @@ export default function Products() {
             </table>
           </div>
         ) : (
-          <EmptyState title="還沒有符合的商品" description="換個篩選條件，或建立第一項商品。" action={<Button className="rounded-full bg-[#214E3B]" onClick={() => { setEditing(null); setDialogOpen(true); }}><Plus className="size-4" />新增商品</Button>} />
+          <EmptyState title="還沒有符合的商品" description="換個篩選條件，或建立第一項商品。" action={<Button className="rounded-full bg-[#5FA0BE]" onClick={() => { setEditing(null); setDialogOpen(true); }}><Plus className="size-4" />新增商品</Button>} />
         )}
       </SectionCard>
 
@@ -419,7 +419,7 @@ export default function Products() {
       <CategoryDialog open={categoryOpen} onOpenChange={setCategoryOpen} categories={categories ?? []} />
 
       <AlertDialog open={Boolean(deleting)} onOpenChange={open => !open && setDeleting(null)}>
-        <AlertDialogContent className="rounded-[24px] border-[#E9E0D3] bg-[#FFFDF8]">
+        <AlertDialogContent className="rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8]">
           <AlertDialogHeader>
             <AlertDialogTitle>確定要刪除「{deleting?.name}」嗎？</AlertDialogTitle>
             <AlertDialogDescription>若商品已有交易或採購紀錄，系統會保留歷史資料並將商品改為下架，不會直接刪除。</AlertDialogDescription>

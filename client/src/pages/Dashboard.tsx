@@ -34,7 +34,7 @@ import { trpc } from "@/lib/trpc";
 import { formatMoney, formatNumber, formatTime, paymentLabels, paymentShortLabels } from "@/lib/pos-utils";
 
 const paymentColors: Record<string, string> = {
-  cash: "#214E3B",
+  cash: "#5FA0BE",
   card: "#5B8FA6",
   linepay: "#8B7BB5",
   transfer: "#B98226",
@@ -53,9 +53,9 @@ function greeting() {
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number }>; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-[#E9E0D3] bg-[#FFFDF8] px-3 py-2 shadow-lg">
-      <div className="text-[10px] text-[#8A8073]">{label}</div>
-      <div className="mt-1 font-display text-sm font-bold tabular-nums text-[#214E3B]">{formatMoney(Number(payload[0]?.value ?? 0))}</div>
+    <div className="rounded-xl border border-[#E8DDD0] bg-[#FFFDF8] px-3 py-2 shadow-lg">
+      <div className="text-[10px] text-[#8B7765]">{label}</div>
+      <div className="mt-1 font-display text-sm font-bold tabular-nums text-[#5FA0BE]">{formatMoney(Number(payload[0]?.value ?? 0))}</div>
     </div>
   );
 }
@@ -90,13 +90,13 @@ export default function Dashboard() {
         actions={
           <>
             <Link href="/reports">
-              <Button variant="outline" className="rounded-full border-[#DED3C3] bg-[#FFFDF8] text-[#4E5B54]">
+              <Button variant="outline" className="rounded-full border-[#E8DDD0] bg-[#FFFDF8] text-[#7A6A5A]">
                 <TrendingUp className="size-4" />
                 看完整報表
               </Button>
             </Link>
             <Link href="/pos">
-              <Button className="rounded-full bg-[#214E3B] px-5 shadow-none hover:bg-[#183D2D]">
+              <Button className="rounded-full bg-[#5FA0BE] px-5 shadow-none hover:bg-[#5FA0BE]">
                 <ShoppingBasket className="size-4" />
                 開始收銀
               </Button>
@@ -117,8 +117,8 @@ export default function Dashboard() {
           title="近七日營收"
           description="扣除退貨後的每日實收，週末通常會慢慢長高。"
           action={
-            <div className="flex items-center gap-2 text-[11px] font-medium text-[#7B7164]">
-              <span className="size-2 rounded-full bg-[#214E3B]" />
+            <div className="flex items-center gap-2 text-[11px] font-medium text-[#7A6A5A]">
+              <span className="size-2 rounded-full bg-[#5FA0BE]" />
               實收營收
             </div>
           }
@@ -128,15 +128,15 @@ export default function Dashboard() {
               <AreaChart data={data?.trend ?? []} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="dashboardRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#214E3B" stopOpacity={0.24} />
-                    <stop offset="100%" stopColor="#214E3B" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#5FA0BE" stopOpacity={0.24} />
+                    <stop offset="100%" stopColor="#5FA0BE" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid vertical={false} stroke="#EEE6DA" strokeDasharray="4 6" />
+                <CartesianGrid vertical={false} stroke="#F5EFE6" strokeDasharray="4 6" />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#9B8F7E" }} dy={8} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#9B8F7E" }} tickFormatter={value => `${Math.round(Number(value) / 1000)}k`} width={48} />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#D8CEBE", strokeDasharray: "3 4" }} />
-                <Area type="monotone" dataKey="revenue" stroke="#214E3B" strokeWidth={2.6} fill="url(#dashboardRevenue)" activeDot={{ r: 4, fill: "#F2B84B", stroke: "#214E3B", strokeWidth: 2 }} />
+                <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#E8DDD0", strokeDasharray: "3 4" }} />
+                <Area type="monotone" dataKey="revenue" stroke="#5FA0BE" strokeWidth={2.6} fill="url(#dashboardRevenue)" activeDot={{ r: 4, fill: "#F5C842", stroke: "#5FA0BE", strokeWidth: 2 }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -145,39 +145,39 @@ export default function Dashboard() {
         <SectionCard title="今日班次" description="現金與來客，都收在這一班裡。">
           {shift ? (
             <div className="flex h-[calc(100%-64px)] flex-col px-5 pb-5 pt-4">
-              <div className="rounded-2xl bg-[#214E3B] p-5 text-[#FFF8EC]">
+              <div className="rounded-2xl bg-[#5FA0BE] p-5 text-[#FFFDF8]">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-[11px] text-[#B9CEBD]">
+                  <div className="flex items-center gap-2 text-[11px] text-[#EAF4FA]">
                     <span className="size-2 animate-soft-pulse rounded-full bg-[#8ED39B]" />
                     進行中 · {shift.staffName}
                   </div>
-                  <WalletCards className="size-4 text-[#8EAA96]" />
+                  <WalletCards className="size-4 text-[#D8EBF5]" />
                 </div>
                 <div className="mt-5 font-display text-[32px] font-bold tracking-[-0.04em] tabular-nums">{formatMoney(shift.cashSales)}</div>
-                <div className="mt-1 text-[10px] text-[#9EB7A3]">本班現金銷售</div>
+                <div className="mt-1 text-[10px] text-[#D8EBF5]">本班現金銷售</div>
                 <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
                   <div>
-                    <div className="text-[9px] text-[#8EAA96]">開班零用金</div>
+                    <div className="text-[9px] text-[#D8EBF5]">開班零用金</div>
                     <div className="mt-1 font-display text-sm font-semibold tabular-nums">{formatMoney(shift.openingFloat)}</div>
                   </div>
                   <div>
-                    <div className="text-[9px] text-[#8EAA96]">預估現金</div>
+                    <div className="text-[9px] text-[#D8EBF5]">預估現金</div>
                     <div className="mt-1 font-display text-sm font-semibold tabular-nums">{formatMoney(shift.expectedCash)}</div>
                   </div>
                 </div>
               </div>
-              <div className="mt-4 flex items-center justify-between text-[11px] text-[#8A8073]">
+              <div className="mt-4 flex items-center justify-between text-[11px] text-[#8B7765]">
                 <span>開班時間 {formatTime(shift.openedAt)}</span>
                 <span>{shift.ordersCount} 筆 · {formatMoney(shift.totalSales)}</span>
               </div>
               <div className="mt-auto flex gap-2 pt-4">
                 <Link href="/shifts" className="flex-1">
-                  <Button variant="outline" className="w-full rounded-full border-[#DED3C3] text-[#4E5B54]">
+                  <Button variant="outline" className="w-full rounded-full border-[#E8DDD0] text-[#7A6A5A]">
                     班次明細
                   </Button>
                 </Link>
                 <Link href="/pos" className="flex-1">
-                  <Button className="w-full rounded-full bg-[#F2B84B] text-[#2D351F] hover:bg-[#EAB247]">去收銀</Button>
+                  <Button className="w-full rounded-full bg-[#F5C842] text-[#5C4A3A] hover:bg-[#EAB247]">去收銀</Button>
                 </Link>
               </div>
             </div>
@@ -188,7 +188,7 @@ export default function Dashboard() {
               description="開班後就能開始收銀，系統會自動統計現金與訂單。"
               action={
                 <Link href="/shifts">
-                  <Button className="rounded-full bg-[#214E3B]">前往開班</Button>
+                  <Button className="rounded-full bg-[#5FA0BE]">前往開班</Button>
                 </Link>
               }
             />
@@ -201,29 +201,29 @@ export default function Dashboard() {
           title="最近交易"
           description="剛剛發生的小小相遇。"
           action={
-            <Link href="/sales" className="flex items-center gap-1 text-[11px] font-semibold text-[#214E3B] hover:underline">
+            <Link href="/sales" className="flex items-center gap-1 text-[11px] font-semibold text-[#5FA0BE] hover:underline">
               全部紀錄 <ArrowRight className="size-3" />
             </Link>
           }
         >
           {data?.recentSales.length ? (
-            <div className="divide-y divide-[#F0E9DE] px-5 pb-3 sm:px-6">
+            <div className="divide-y divide-[#F5EFE6] px-5 pb-3 sm:px-6">
               {data.recentSales.map(sale => (
-                <Link key={sale.id} href="/sales" className="flex items-center gap-3 py-3 transition-colors hover:bg-[#FBF7F0]/60">
-                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F3EEE5] font-display text-[11px] font-bold text-[#214E3B]">
+                <Link key={sale.id} href="/sales" className="flex items-center gap-3 py-3 transition-colors hover:bg-[#FBF8F2]/60">
+                  <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#F5EFE6] font-display text-[11px] font-bold text-[#5FA0BE]">
                     {formatTime(sale.createdAt).slice(0, 2)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-xs font-semibold text-[#3B4A43]">{sale.customerName || "散客"}</span>
-                      <span className="text-[9px] text-[#B0A595]">{sale.saleNo.slice(-4)}</span>
+                      <span className="truncate text-xs font-semibold text-[#5C4A3A]">{sale.customerName || "散客"}</span>
+                      <span className="text-[9px] text-[#B0A090]">{sale.saleNo.slice(-4)}</span>
                     </div>
                     <div className="mt-0.5 text-[10px] text-[#9B8F7E]">
                       {sale.staffName} · {paymentShortLabels[sale.paymentMethod]} · {formatTime(sale.createdAt)}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-display text-xs font-bold tabular-nums text-[#2B3D34]">{formatMoney(sale.total)}</div>
+                    <div className="font-display text-xs font-bold tabular-nums text-[#5C4A3A]">{formatMoney(sale.total)}</div>
                     {sale.status !== "completed" && <StatusBadge status={sale.status} className="mt-1 scale-90" />}
                   </div>
                 </Link>
@@ -239,21 +239,21 @@ export default function Dashboard() {
             <div className="space-y-4 px-5 pb-5 pt-4 sm:px-6">
               {data.topProducts.map((product, index) => (
                 <div key={product.productId} className="flex items-center gap-3">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#F3EEE5] font-display text-[10px] font-bold text-[#7B7164]">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#F5EFE6] font-display text-[10px] font-bold text-[#7A6A5A]">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-[#3B4A43]">{product.name}</div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F3EEE5]">
+                    <div className="truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F5EFE6]">
                       <div
-                        className="h-full rounded-full bg-[#F2B84B]"
+                        className="h-full rounded-full bg-[#F5C842]"
                         style={{ width: `${Math.max(12, (product.quantity / Math.max(1, data.topProducts[0].quantity)) * 100)}%` }}
                       />
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-display text-xs font-bold tabular-nums text-[#2B3D34]">{product.quantity}</div>
-                    <div className="text-[9px] text-[#A79C8D]">件</div>
+                    <div className="font-display text-xs font-bold tabular-nums text-[#5C4A3A]">{product.quantity}</div>
+                    <div className="text-[9px] text-[#B0A090]">件</div>
                   </div>
                 </div>
               ))}
@@ -274,28 +274,28 @@ export default function Dashboard() {
                   <PieChart>
                     <Pie data={data.paymentMix} dataKey="total" nameKey="method" innerRadius={52} outerRadius={72} paddingAngle={3} stroke="none">
                       {data.paymentMix.map(item => (
-                        <Cell key={item.method} fill={paymentColors[item.method] ?? "#D8CEBE"} />
+                        <Cell key={item.method} fill={paymentColors[item.method] ?? "#E8DDD0"} />
                       ))}
                     </Pie>
                     <Tooltip
                       formatter={(value: number, name: string) => [formatMoney(value), paymentLabels[name] ?? name]}
-                      contentStyle={{ borderRadius: 12, borderColor: "#E9E0D3", fontSize: 11 }}
+                      contentStyle={{ borderRadius: 12, borderColor: "#E8DDD0", fontSize: 11 }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 grid place-items-center">
                   <div className="text-center">
-                    <div className="font-display text-lg font-bold tabular-nums text-[#2B3D34]">{data.paymentMix.length}</div>
-                    <div className="text-[9px] text-[#A79C8D]">種付款</div>
+                    <div className="font-display text-lg font-bold tabular-nums text-[#5C4A3A]">{data.paymentMix.length}</div>
+                    <div className="text-[9px] text-[#B0A090]">種付款</div>
                   </div>
                 </div>
               </div>
               <div className="mt-1 space-y-2">
                 {data.paymentMix.map(item => (
                   <div key={item.method} className="flex items-center gap-2 text-[11px]">
-                    <span className="size-2 rounded-full" style={{ backgroundColor: paymentColors[item.method] ?? "#D8CEBE" }} />
-                    <span className="flex-1 text-[#7B7164]">{paymentLabels[item.method] ?? item.method}</span>
-                    <span className="font-display font-semibold tabular-nums text-[#3B4A43]">{formatMoney(item.total)}</span>
+                    <span className="size-2 rounded-full" style={{ backgroundColor: paymentColors[item.method] ?? "#E8DDD0" }} />
+                    <span className="flex-1 text-[#7A6A5A]">{paymentLabels[item.method] ?? item.method}</span>
+                    <span className="font-display font-semibold tabular-nums text-[#5C4A3A]">{formatMoney(item.total)}</span>
                   </div>
                 ))}
               </div>
@@ -311,7 +311,7 @@ export default function Dashboard() {
           title="需要補貨"
           description="低於安全庫存的商品，先放進採購清單。"
           action={
-            <Link href="/inventory" className="flex items-center gap-1 text-[11px] font-semibold text-[#214E3B] hover:underline">
+            <Link href="/inventory" className="flex items-center gap-1 text-[11px] font-semibold text-[#5FA0BE] hover:underline">
               庫存管理 <ArrowRight className="size-3" />
             </Link>
           }
@@ -319,13 +319,13 @@ export default function Dashboard() {
           {data?.lowStock.length ? (
             <div className="grid gap-2 px-5 pb-5 pt-3 sm:grid-cols-2 sm:px-6">
               {data.lowStock.map(product => (
-                <div key={product.id} className="flex items-center gap-3 rounded-xl border border-[#F0E2D4] bg-[#FBF7F0] p-3">
+                <div key={product.id} className="flex items-center gap-3 rounded-xl border border-[#F0E2D4] bg-[#FBF8F2] p-3">
                   <div className="grid size-8 place-items-center rounded-lg bg-[#F8E5DF] text-[#B65749]">
                     <AlertTriangle className="size-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-[#3B4A43]">{product.name}</div>
-                    <div className="mt-0.5 text-[10px] text-[#A79C8D]">安全庫存 {product.safetyStock} {product.unit}</div>
+                    <div className="truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</div>
+                    <div className="mt-0.5 text-[10px] text-[#B0A090]">安全庫存 {product.safetyStock} {product.unit}</div>
                   </div>
                   <span className="font-display text-xs font-bold tabular-nums text-[#B65749]">{product.stock}</span>
                 </div>
@@ -339,23 +339,23 @@ export default function Dashboard() {
         <SectionCard title="今日快速動作" description="把常用的事，放在手邊。">
           <div className="grid gap-2 px-5 pb-5 pt-3 sm:grid-cols-2 sm:px-6">
             {[
-              { label: "新增商品", note: "建立一個新品項", href: "/products", icon: PackagePlus, tone: "bg-[#EAF2EB] text-[#214E3B]" },
+              { label: "新增商品", note: "建立一個新品項", href: "/products", icon: PackagePlus, tone: "bg-[#EAF4FA] text-[#5FA0BE]" },
               { label: "新增會員", note: "留下熟客資料", href: "/customers", icon: Users, tone: "bg-[#FBF1DD] text-[#986A1E]" },
               { label: "採購進貨", note: "補齊店裡的好物", href: "/purchases", icon: ClipboardList, tone: "bg-[#E7EEF2] text-[#4C748A]" },
               { label: "查看班次", note: "對一下今天的現金", href: "/shifts", icon: Banknote, tone: "bg-[#F8E5DF] text-[#AD5548]" },
             ].map(item => (
-              <Link key={item.label} href={item.href} className="group flex items-center gap-3 rounded-xl border border-[#EEE6DA] p-3 transition-all hover:-translate-y-0.5 hover:border-[#D8CEBE] hover:bg-[#FFFDF8]">
+              <Link key={item.label} href={item.href} className="group flex items-center gap-3 rounded-xl border border-[#F5EFE6] p-3 transition-all hover:-translate-y-0.5 hover:border-[#E8DDD0] hover:bg-[#FFFDF8]">
                 <div className={`grid size-9 place-items-center rounded-xl ${item.tone}`}>
                   <item.icon className="size-4" strokeWidth={1.8} />
                 </div>
                 <div>
-                  <div className="text-xs font-semibold text-[#3B4A43]">{item.label}</div>
-                  <div className="mt-0.5 text-[10px] text-[#A79C8D]">{item.note}</div>
+                  <div className="text-xs font-semibold text-[#5C4A3A]">{item.label}</div>
+                  <div className="mt-0.5 text-[10px] text-[#B0A090]">{item.note}</div>
                 </div>
               </Link>
             ))}
           </div>
-          <div className="mx-5 mb-5 flex items-center gap-3 rounded-2xl bg-[#F3C79B]/30 p-4 sm:mx-6">
+          <div className="mx-5 mb-5 flex items-center gap-3 rounded-2xl bg-[#F2A8BC]/30 p-4 sm:mx-6">
             <BrandMark size={36} />
             <div>
               <div className="text-[11px] font-semibold text-[#6B4A2C]">今天也辛苦了。</div>

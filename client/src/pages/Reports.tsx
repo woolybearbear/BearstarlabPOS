@@ -11,7 +11,7 @@ import { downloadCsv, formatDate, formatDateTime, formatMoney, formatNumber, mon
 import { cn } from "@/lib/utils";
 
 const paymentColors: Record<string, string> = {
-  cash: "#214E3B",
+  cash: "#5FA0BE",
   card: "#5B8FA6",
   linepay: "#8B7BB5",
   transfer: "#B98226",
@@ -21,9 +21,9 @@ const paymentColors: Record<string, string> = {
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number }>; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-[#E9E0D3] bg-[#FFFDF8] px-3 py-2 shadow-lg">
-      <div className="text-[10px] text-[#8A8073]">{label}</div>
-      <div className="mt-1 font-display text-sm font-bold tabular-nums text-[#214E3B]">{formatMoney(Number(payload[0]?.value ?? 0))}</div>
+    <div className="rounded-xl border border-[#E8DDD0] bg-[#FFFDF8] px-3 py-2 shadow-lg">
+      <div className="text-[10px] text-[#8B7765]">{label}</div>
+      <div className="mt-1 font-display text-sm font-bold tabular-nums text-[#5FA0BE]">{formatMoney(Number(payload[0]?.value ?? 0))}</div>
     </div>
   );
 }
@@ -95,7 +95,7 @@ export default function Reports() {
         title="從數字裡，看見門市的呼吸"
         description="哪一天人最多、哪一類商品最受歡迎、哪一種付款方式正在長大。報表不是考試，是下一次決定的起點。"
         actions={
-          <Button className="rounded-full bg-[#214E3B]" disabled={!data?.sales.length} onClick={() => data && exportReport(data)}>
+          <Button className="rounded-full bg-[#5FA0BE]" disabled={!data?.sales.length} onClick={() => data && exportReport(data)}>
             <Download className="size-4" />
             匯出 CSV
           </Button>
@@ -112,14 +112,14 @@ export default function Reports() {
               ["month", "本月"],
               ["custom", "自訂"],
             ].map(([value, label]) => (
-              <button key={value} onClick={() => applyPreset(value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", preset === value ? "bg-[#214E3B] text-[#FFF8EC]" : "bg-[#F3EEE5] text-[#7B7164]")}>{label}</button>
+              <button key={value} onClick={() => applyPreset(value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", preset === value ? "bg-[#5FA0BE] text-[#FFFDF8]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>{label}</button>
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <CalendarDays className="size-4 text-[#A79C8D]" />
-            <Input type="date" value={start} onChange={event => { setStart(event.target.value); setPreset("custom"); }} className="h-9 w-[140px] rounded-xl bg-[#FBF7F0] text-[11px]" />
-            <span className="text-[10px] text-[#A79C8D]">至</span>
-            <Input type="date" value={end} onChange={event => { setEnd(event.target.value); setPreset("custom"); }} className="h-9 w-[140px] rounded-xl bg-[#FBF7F0] text-[11px]" />
+            <CalendarDays className="size-4 text-[#B0A090]" />
+            <Input type="date" value={start} onChange={event => { setStart(event.target.value); setPreset("custom"); }} className="h-9 w-[140px] rounded-xl bg-[#FBF8F2] text-[11px]" />
+            <span className="text-[10px] text-[#B0A090]">至</span>
+            <Input type="date" value={end} onChange={event => { setEnd(event.target.value); setPreset("custom"); }} className="h-9 w-[140px] rounded-xl bg-[#FBF8F2] text-[11px]" />
           </div>
         </div>
       </SectionCard>
@@ -136,21 +136,21 @@ export default function Reports() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-[1.6fr_0.8fr]">
-            <SectionCard title="每日營收趨勢" description={`${formatDate(start)} 至 ${formatDate(end)} 的實收營收。`} action={<div className="flex items-center gap-1.5 text-[10px] text-[#7B7164]"><span className="size-2 rounded-full bg-[#214E3B]" />淨營收</div>}>
+            <SectionCard title="每日營收趨勢" description={`${formatDate(start)} 至 ${formatDate(end)} 的實收營收。`} action={<div className="flex items-center gap-1.5 text-[10px] text-[#7A6A5A]"><span className="size-2 rounded-full bg-[#5FA0BE]" />淨營收</div>}>
               <div className="h-[330px] px-3 pb-4 pt-4 sm:px-5">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={data?.daily ?? []} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                     <defs>
                       <linearGradient id="reportRevenue" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#214E3B" stopOpacity={0.22} />
-                        <stop offset="100%" stopColor="#214E3B" stopOpacity={0} />
+                        <stop offset="0%" stopColor="#5FA0BE" stopOpacity={0.22} />
+                        <stop offset="100%" stopColor="#5FA0BE" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid vertical={false} stroke="#EEE6DA" strokeDasharray="4 6" />
+                    <CartesianGrid vertical={false} stroke="#F5EFE6" strokeDasharray="4 6" />
                     <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#9B8F7E" }} dy={8} interval="preserveStartEnd" />
                     <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: "#9B8F7E" }} tickFormatter={value => `${Math.round(Number(value) / 1000)}k`} width={48} />
-                    <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#D8CEBE", strokeDasharray: "3 4" }} />
-                    <Area type="monotone" dataKey="revenue" stroke="#214E3B" strokeWidth={2.6} fill="url(#reportRevenue)" activeDot={{ r: 4, fill: "#F2B84B", stroke: "#214E3B", strokeWidth: 2 }} />
+                    <Tooltip content={<ChartTooltip />} cursor={{ stroke: "#E8DDD0", strokeDasharray: "3 4" }} />
+                    <Area type="monotone" dataKey="revenue" stroke="#5FA0BE" strokeWidth={2.6} fill="url(#reportRevenue)" activeDot={{ r: 4, fill: "#F5C842", stroke: "#5FA0BE", strokeWidth: 2 }} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -163,22 +163,22 @@ export default function Reports() {
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie data={data.paymentMix} dataKey="total" nameKey="method" innerRadius={54} outerRadius={75} paddingAngle={3} stroke="none">
-                          {data.paymentMix.map(item => <Cell key={item.method} fill={paymentColors[item.method] ?? "#D8CEBE"} />)}
+                          {data.paymentMix.map(item => <Cell key={item.method} fill={paymentColors[item.method] ?? "#E8DDD0"} />)}
                         </Pie>
-                        <Tooltip formatter={(value: number, name: string) => [formatMoney(value), paymentLabels[name] ?? name]} contentStyle={{ borderRadius: 12, borderColor: "#E9E0D3", fontSize: 11 }} />
+                        <Tooltip formatter={(value: number, name: string) => [formatMoney(value), paymentLabels[name] ?? name]} contentStyle={{ borderRadius: 12, borderColor: "#E8DDD0", fontSize: 11 }} />
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="pointer-events-none absolute inset-0 grid place-items-center">
-                      <div className="text-center"><div className="font-display text-xl font-bold tabular-nums text-[#2B3D34]">{data.paymentMix.length}</div><div className="text-[9px] text-[#A79C8D]">種付款</div></div>
+                      <div className="text-center"><div className="font-display text-xl font-bold tabular-nums text-[#5C4A3A]">{data.paymentMix.length}</div><div className="text-[9px] text-[#B0A090]">種付款</div></div>
                     </div>
                   </div>
                   <div className="space-y-2">
                     {data.paymentMix.map(item => (
                       <div key={item.method} className="flex items-center gap-2 text-[11px]">
-                        <span className="size-2 rounded-full" style={{ backgroundColor: paymentColors[item.method] ?? "#D8CEBE" }} />
-                        <span className="flex-1 text-[#7B7164]">{paymentLabels[item.method] ?? item.method}</span>
+                        <span className="size-2 rounded-full" style={{ backgroundColor: paymentColors[item.method] ?? "#E8DDD0" }} />
+                        <span className="flex-1 text-[#7A6A5A]">{paymentLabels[item.method] ?? item.method}</span>
                         <span className="font-display font-semibold tabular-nums">{formatMoney(item.total)}</span>
-                        <span className="w-8 text-right text-[9px] text-[#A79C8D]">{totalPayment ? Math.round((item.total / totalPayment) * 100) : 0}%</span>
+                        <span className="w-8 text-right text-[9px] text-[#B0A090]">{totalPayment ? Math.round((item.total / totalPayment) * 100) : 0}%</span>
                       </div>
                     ))}
                   </div>
@@ -198,10 +198,10 @@ export default function Reports() {
                     return (
                       <div key={category.name}>
                         <div className="flex items-center justify-between text-[11px]">
-                          <div className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ backgroundColor: category.color }} /><span className="font-medium text-[#3B4A43]">{category.name}</span></div>
+                          <div className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ backgroundColor: category.color }} /><span className="font-medium text-[#5C4A3A]">{category.name}</span></div>
                           <span className="font-display font-semibold tabular-nums">{formatMoney(category.revenue)}</span>
                         </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F3EEE5]">
+                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F5EFE6]">
                           <div className="h-full rounded-full" style={{ width: `${Math.max(5, (category.revenue / max) * 100)}%`, backgroundColor: category.color, opacity: 1 - index * 0.06 }} />
                         </div>
                       </div>
@@ -218,9 +218,9 @@ export default function Reports() {
                 <div className="divide-y divide-[#F3EDE3] px-5 pb-3 sm:px-6">
                   {data.topProducts.map((product, index) => (
                     <div key={product.productId} className="flex items-center gap-3 py-3">
-                      <span className={cn("grid size-7 place-items-center rounded-full font-display text-[10px] font-bold", index < 3 ? "bg-[#FBF1DD] text-[#986A1E]" : "bg-[#F3EEE5] text-[#8A8073]")}>{String(index + 1).padStart(2, "0")}</span>
-                      <div className="min-w-0 flex-1"><div className="truncate text-[11px] font-medium text-[#3B4A43]">{product.name}</div><div className="mt-0.5 text-[9px] text-[#A79C8D]">售出 {product.quantity} 件</div></div>
-                      <div className="font-display text-[11px] font-semibold tabular-nums text-[#2B3D34]">{formatMoney(product.revenue)}</div>
+                      <span className={cn("grid size-7 place-items-center rounded-full font-display text-[10px] font-bold", index < 3 ? "bg-[#FBF1DD] text-[#986A1E]" : "bg-[#F5EFE6] text-[#8B7765]")}>{String(index + 1).padStart(2, "0")}</span>
+                      <div className="min-w-0 flex-1"><div className="truncate text-[11px] font-medium text-[#5C4A3A]">{product.name}</div><div className="mt-0.5 text-[9px] text-[#B0A090]">售出 {product.quantity} 件</div></div>
+                      <div className="font-display text-[11px] font-semibold tabular-nums text-[#5C4A3A]">{formatMoney(product.revenue)}</div>
                     </div>
                   ))}
                 </div>
@@ -233,18 +233,18 @@ export default function Reports() {
           <SectionCard
             title="交易明細"
             description={`${formatNumber(data?.sales.length)} 筆交易，匯出後可交給會計或做進一步分析。`}
-            action={<Button size="sm" variant="outline" className="rounded-full border-[#DED3C3] text-[10px]" onClick={() => data && exportReport(data)}><Download className="size-3.5" />匯出</Button>}
+            action={<Button size="sm" variant="outline" className="rounded-full border-[#E8DDD0] text-[10px]" onClick={() => data && exportReport(data)}><Download className="size-3.5" />匯出</Button>}
           >
             {data?.sales.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[780px] text-sm">
-                  <thead><tr className="border-b border-[#F0E9DE] text-left text-[10px] uppercase tracking-wide text-[#A79C8D]"><th className="px-5 py-3 font-medium">單號／日期</th><th className="px-3 py-3 font-medium">會員</th><th className="px-3 py-3 font-medium">付款</th><th className="px-3 py-3 text-right font-medium">營收</th><th className="px-3 py-3 text-right font-medium">退貨</th><th className="px-3 py-3 text-right font-medium">毛利</th><th className="px-5 py-3 text-right font-medium">狀態</th></tr></thead>
+                  <thead><tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]"><th className="px-5 py-3 font-medium">單號／日期</th><th className="px-3 py-3 font-medium">會員</th><th className="px-3 py-3 font-medium">付款</th><th className="px-3 py-3 text-right font-medium">營收</th><th className="px-3 py-3 text-right font-medium">退貨</th><th className="px-3 py-3 text-right font-medium">毛利</th><th className="px-5 py-3 text-right font-medium">狀態</th></tr></thead>
                   <tbody>
                     {data.sales.map(sale => (
-                      <tr key={sale.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF7F0]/60">
-                        <td className="px-5 py-3"><div className="font-display text-[11px] font-medium text-[#3B4A43]">{sale.saleNo}</div><div className="mt-0.5 text-[9px] text-[#A79C8D]">{formatDateTime(sale.createdAt)}</div></td>
-                        <td className="px-3 py-3 text-[11px] text-[#7B7164]">{sale.customerName || "散客"}</td>
-                        <td className="px-3 py-3 text-[10px] text-[#7B7164]">{paymentLabels[sale.paymentMethod]}</td>
+                      <tr key={sale.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
+                        <td className="px-5 py-3"><div className="font-display text-[11px] font-medium text-[#5C4A3A]">{sale.saleNo}</div><div className="mt-0.5 text-[9px] text-[#B0A090]">{formatDateTime(sale.createdAt)}</div></td>
+                        <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{sale.customerName || "散客"}</td>
+                        <td className="px-3 py-3 text-[10px] text-[#7A6A5A]">{paymentLabels[sale.paymentMethod]}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] font-semibold tabular-nums">{formatMoney(sale.total)}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#B65749]">{sale.refundTotal > 0 ? `-${formatMoney(sale.refundTotal)}` : "—"}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#2C6044]">{formatMoney(sale.total - sale.refundTotal - sale.costTotal)}</td>
@@ -260,9 +260,9 @@ export default function Reports() {
           </SectionCard>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[#E9E0D3] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8A8073]"><Percent className="size-3.5" />平均毛利率</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#214E3B]">{metrics?.grossMargin ?? 0}%</div></div>
-            <div className="rounded-2xl border border-[#E9E0D3] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8A8073]"><BarChart3 className="size-3.5" />稅額合計</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#214E3B]">{formatMoney(metrics?.tax)}</div></div>
-            <div className="rounded-2xl border border-[#E9E0D3] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8A8073]"><RotateCcw className="size-3.5" />退貨筆數</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#B65749]">{data?.returns.length ?? 0}</div></div>
+            <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><Percent className="size-3.5" />平均毛利率</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#5FA0BE]">{metrics?.grossMargin ?? 0}%</div></div>
+            <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><BarChart3 className="size-3.5" />稅額合計</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#5FA0BE]">{formatMoney(metrics?.tax)}</div></div>
+            <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><RotateCcw className="size-3.5" />退貨筆數</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#B65749]">{data?.returns.length ?? 0}</div></div>
           </div>
         </>
       )}

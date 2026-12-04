@@ -88,7 +88,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
     <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-1 py-2">
       {navGroups.map(group => (
         <div key={group.label}>
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8EAA96]">{group.label}</p>
+          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D8EBF5]">{group.label}</p>
           <div className="space-y-1">
             {group.items.map(item => {
               const active = item.exact ? location === item.path : location === item.path || location.startsWith(`${item.path}/`);
@@ -100,13 +100,13 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                   className={cn(
                     "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all",
                     active
-                      ? "bg-[#FFF8EC] text-[#214E3B] shadow-[0_8px_24px_-16px_rgba(0,0,0,0.6)]"
-                      : "text-[#D8E3D8] hover:bg-white/8 hover:text-white"
+                      ? "bg-[#FFFDF8] text-[#5FA0BE] shadow-[0_8px_24px_-16px_rgba(0,0,0,0.6)]"
+                      : "text-[#D8EBF5] hover:bg-white/8 hover:text-white"
                   )}
                 >
-                  <item.icon className={cn("size-[17px]", active ? "text-[#214E3B]" : "text-[#9EB7A3]")} strokeWidth={active ? 2.2 : 1.8} />
+                  <item.icon className={cn("size-[17px]", active ? "text-[#5FA0BE]" : "text-[#D8EBF5]")} strokeWidth={active ? 2.2 : 1.8} />
                   <span className="flex-1">{item.label}</span>
-                  {active && <span className="size-1.5 rounded-full bg-[#F2B84B]" />}
+                  {active && <span className="size-1.5 rounded-full bg-[#F5C842]" />}
                 </Link>
               );
             })}
@@ -121,7 +121,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { data: shift } = trpc.pos.shifts.current.useQuery(undefined, { staleTime: 30_000 });
   return (
-    <div className="flex h-full flex-col bg-[#183D2D] px-4 py-5 text-[#FFF8EC]">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#7BB8D4] to-[#5FA0BE] px-4 py-5 text-[#FFFDF8]">
       <Link href="/" onClick={onNavigate} className="flex items-center gap-3 px-1">
         <BrandMark size={44} />
         <Wordmark />
@@ -130,13 +130,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         href="/pos"
         onClick={onNavigate}
-        className="mt-6 flex items-center justify-between rounded-2xl bg-[#F2B84B] px-4 py-3 text-[#2D351F] shadow-[0_12px_30px_-18px_rgba(242,184,75,0.8)] transition-transform hover:-translate-y-0.5"
+        className="mt-6 flex items-center justify-between rounded-2xl bg-[#F5C842] px-4 py-3 text-[#5C4A3A] shadow-[0_12px_30px_-18px_rgba(242,184,75,0.8)] transition-transform hover:-translate-y-0.5"
       >
         <div>
           <div className="text-[11px] font-semibold tracking-wide opacity-70">快速開始</div>
           <div className="mt-0.5 text-sm font-bold">開始收銀</div>
         </div>
-        <span className="grid size-8 place-items-center rounded-full bg-[#214E3B]/10">
+        <span className="grid size-8 place-items-center rounded-full bg-[#5FA0BE]/10">
           <ChevronRight className="size-4" />
         </span>
       </Link>
@@ -146,17 +146,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.055] p-3.5">
-        <div className="flex items-center gap-2 text-[11px] font-medium text-[#B9CEBD]">
+        <div className="flex items-center gap-2 text-[11px] font-medium text-[#EAF4FA]">
           <span className={cn("size-2 rounded-full", shift ? "bg-[#8ED39B]" : "bg-[#E6A99E]")} />
           {shift ? "營業中" : "尚未開班"}
         </div>
         {shift ? (
           <>
             <div className="mt-2 font-display text-lg font-semibold tabular-nums">{formatMoney(shift.cashSales)}</div>
-            <div className="mt-0.5 text-[10px] text-[#8EAA96]">本班現金銷售 · {shift.ordersCount} 筆</div>
+            <div className="mt-0.5 text-[10px] text-[#D8EBF5]">本班現金銷售 · {shift.ordersCount} 筆</div>
           </>
         ) : (
-          <Link href="/shifts" onClick={onNavigate} className="mt-2 block text-[11px] font-semibold text-[#F2B84B] hover:underline">
+          <Link href="/shifts" onClick={onNavigate} className="mt-2 block text-[11px] font-semibold text-[#F5C842] hover:underline">
             前往開班 →
           </Link>
         )}
@@ -166,13 +166,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <DropdownMenuTrigger asChild>
           <button className="mt-3 flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-white/8">
             <Avatar className="size-9 border border-white/15">
-              <AvatarFallback className="bg-[#F3C79B] text-xs font-bold text-[#5D3A20]">{initials(user?.name)}</AvatarFallback>
+              <AvatarFallback className="bg-[#F2A8BC] text-xs font-bold text-[#5C4A3A]">{initials(user?.name)}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold">{user?.name || "熊星店長"}</div>
-              <div className="truncate text-[10px] text-[#8EAA96]">已登入工作台</div>
+              <div className="truncate text-[10px] text-[#D8EBF5]">已登入工作台</div>
             </div>
-            <ChevronRight className="size-3.5 text-[#8EAA96]" />
+            <ChevronRight className="size-3.5 text-[#D8EBF5]" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
@@ -202,21 +202,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   }).format(new Date());
 
   return (
-    <div className="min-h-screen bg-[#FBF7F0]">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[252px] lg:block">
+    <div className={cn("min-h-screen bg-[#FBF8F2]", location === "/pos" && "h-dvh overflow-hidden")}>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[240px] lg:block">
         <SidebarContent />
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[280px] border-0 bg-[#183D2D] p-0">
+        <SheetContent side="left" className="w-[280px] border-0 bg-[#5FA0BE] p-0">
           <SheetTitle className="sr-only">熊星研所導覽</SheetTitle>
           <SidebarContent onNavigate={() => setMobileOpen(false)} />
         </SheetContent>
       </Sheet>
 
-      <div className="lg:pl-[252px]">
-        <header className="sticky top-0 z-30 border-b border-[#E9E0D3]/80 bg-[#FBF7F0]/90 backdrop-blur-xl">
-          <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="lg:pl-[240px]">
+        <header className={cn("sticky top-0 z-30 border-b border-[#E8DDD0]/80 bg-[#FBF8F2]/90 backdrop-blur-xl", location === "/pos" && "h-14")}>
+          <div className={cn("flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8", location === "/pos" && "h-14 px-4 lg:px-5")}>
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="開啟導覽">
               <Menu className="size-5" />
             </Button>
@@ -226,21 +226,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-sm font-bold text-[#2B3D34]">{meta.title}</h2>
-                  <span className="hidden text-[11px] text-[#A79C8D] sm:inline">/</span>
-                  <span className="hidden truncate text-[11px] text-[#8A8073] sm:inline">{meta.caption}</span>
+                  <h2 className="truncate text-sm font-bold text-[#5C4A3A]">{meta.title}</h2>
+                  <span className="hidden text-[11px] text-[#B0A090] sm:inline">/</span>
+                  <span className="hidden truncate text-[11px] text-[#8B7765] sm:inline">{meta.caption}</span>
                 </div>
-                <p className="mt-0.5 text-[10px] tracking-wide text-[#A79C8D]">{today}</p>
+                <p className="mt-0.5 text-[10px] tracking-wide text-[#B0A090]">{today}</p>
               </div>
             </div>
 
             <div className="hidden items-center gap-2 sm:flex">
-              <div className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium", shift ? "border-[#CFE0D2] bg-[#EAF2EB] text-[#2C6044]" : "border-[#EBCFC8] bg-[#F9E7E2] text-[#AD5548]")}>
+              <div className={cn("flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium", shift ? "border-[#CFE0D2] bg-[#EAF4FA] text-[#2C6044]" : "border-[#EBCFC8] bg-[#F9E7E2] text-[#AD5548]")}>
                 <span className={cn("size-1.5 rounded-full", shift ? "bg-[#4E9B65]" : "bg-[#C25A4D]")} />
                 {shift ? `已開班 · ${shift.staffName}` : "尚未開班"}
               </div>
               <Link href="/pos">
-                <Button size="sm" className="h-9 rounded-full bg-[#214E3B] px-4 text-[12px] shadow-none hover:bg-[#183D2D]">
+                <Button size="sm" className="h-9 rounded-full bg-[#5FA0BE] px-4 text-[12px] shadow-none hover:bg-[#4C8EAA]">
                   <CreditCard className="size-3.5" />
                   收銀台
                 </Button>
@@ -249,11 +249,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="ml-1 flex items-center gap-2 rounded-full border border-[#E9E0D3] bg-[#FFFDF8] p-1 pr-2 transition-shadow hover:shadow-sm">
+                <button className="ml-1 flex items-center gap-2 rounded-full border border-[#E8DDD0] bg-[#FFFDF8] p-1 pr-2 transition-shadow hover:shadow-sm">
                   <Avatar className="size-7">
-                    <AvatarFallback className="bg-[#F3C79B] text-[10px] font-bold text-[#5D3A20]">{initials(user?.name)}</AvatarFallback>
+                    <AvatarFallback className="bg-[#F2A8BC] text-[10px] font-bold text-[#5C4A3A]">{initials(user?.name)}</AvatarFallback>
                   </Avatar>
-                  <span className="hidden max-w-[90px] truncate text-[11px] font-semibold text-[#4E5B54] md:inline">{user?.name || "店長"}</span>
+                  <span className="hidden max-w-[90px] truncate text-[11px] font-semibold text-[#7A6A5A] md:inline">{user?.name || "店長"}</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
@@ -271,8 +271,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1580px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12">{children}</main>
-        <footer className="mx-auto hidden w-full max-w-[1580px] items-center justify-between px-8 pb-6 text-[10px] text-[#A79C8D] lg:flex">
+        <main className={cn("mx-auto w-full max-w-[1580px] px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12", location === "/pos" && "h-[calc(100dvh-56px)] max-w-none overflow-hidden px-3 py-3 pb-3 sm:px-3 lg:px-4")}>{children}</main>
+        <footer className={cn("mx-auto hidden w-full max-w-[1580px] items-center justify-between px-8 pb-6 text-[10px] text-[#B0A090] lg:flex", location === "/pos" && "hidden")}>
           <span className="flex items-center gap-1.5">
             <Store className="size-3" /> 熊星研所 · 為毛孩補給每一天
           </span>

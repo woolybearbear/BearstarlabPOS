@@ -25,10 +25,10 @@ const Settings = lazy(() => import("./pages/Settings"));
 
 function Splash() {
   return (
-    <div className="grid min-h-screen place-items-center bg-[#FBF7F0]">
+    <div className="grid min-h-screen place-items-center bg-[#FBF8F2]">
       <div className="flex flex-col items-center gap-5">
         <BrandMark size={64} className="animate-soft-pulse rounded-full" />
-        <div className="flex items-center gap-2 text-xs font-medium text-[#7B7164]">
+        <div className="flex items-center gap-2 text-xs font-medium text-[#7A6A5A]">
           <Loader2 className="size-3.5 animate-spin" />
           正在整理今天的門市…
         </div>
@@ -42,7 +42,7 @@ function PageFallback() {
     <div className="grid min-h-[55vh] place-items-center">
       <div className="flex flex-col items-center gap-3">
         <BrandMark size={42} />
-        <div className="flex items-center gap-2 text-[11px] text-[#8A8073]">
+        <div className="flex items-center gap-2 text-[11px] text-[#8B7765]">
           <Loader2 className="size-3.5 animate-spin" />
           正在翻開這一頁…
         </div>

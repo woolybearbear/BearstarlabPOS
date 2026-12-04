@@ -47,49 +47,49 @@
 
 :root {
   --radius: 1rem;
-  --background: #fbf7f0;
-  --foreground: #2b3d34;
+  --background: #fbf8f2;
+  --foreground: #5c4a3a;
   --card: #fffdf8;
-  --card-foreground: #2b3d34;
+  --card-foreground: #5c4a3a;
   --popover: #fffdf8;
-  --popover-foreground: #2b3d34;
-  --primary: #214e3b;
-  --primary-foreground: #fff8ec;
-  --secondary: #f1eadf;
-  --secondary-foreground: #45534c;
-  --muted: #f3eee5;
-  --muted-foreground: #7b7164;
-  --accent: #f3c79b;
-  --accent-foreground: #4a2e17;
+  --popover-foreground: #5c4a3a;
+  --primary: #5fa0be;
+  --primary-foreground: #fffdf8;
+  --secondary: #f5efe6;
+  --secondary-foreground: #5c4a3a;
+  --muted: #f5efe6;
+  --muted-foreground: #7a6a5a;
+  --accent: #f2a8bc;
+  --accent-foreground: #5c4a3a;
   --destructive: #c25a4d;
   --destructive-foreground: #fff8f4;
-  --border: #e6ddd0;
-  --input: #e6ddd0;
-  --ring: #214e3b;
-  --chart-1: #214e3b;
-  --chart-2: #f2b84b;
+  --border: #e8ddd0;
+  --input: #e8ddd0;
+  --ring: #5fa0be;
+  --chart-1: #5fa0be;
+  --chart-2: #f5c842;
   --chart-3: #c96b5a;
   --chart-4: #7e9e8a;
   --chart-5: #8b7bb5;
-  --sidebar: #183d2d;
-  --sidebar-foreground: #fff8ec;
-  --sidebar-primary: #f2b84b;
-  --sidebar-primary-foreground: #2d351f;
-  --sidebar-accent: #fff8ec;
-  --sidebar-accent-foreground: #214e3b;
+  --sidebar: #5fa0be;
+  --sidebar-foreground: #fffdf8;
+  --sidebar-primary: #f5c842;
+  --sidebar-primary-foreground: #5c4a3a;
+  --sidebar-accent: #fffdf8;
+  --sidebar-accent-foreground: #5fa0be;
   --sidebar-border: rgba(255, 248, 236, 0.1);
-  --sidebar-ring: #f2b84b;
+  --sidebar-ring: #f5c842;
 }
 
 .dark {
   --background: #18231e;
-  --foreground: #f3eee5;
+  --foreground: #f5efe6;
   --card: #223129;
-  --card-foreground: #f3eee5;
+  --card-foreground: #f5efe6;
   --popover: #223129;
-  --popover-foreground: #f3eee5;
+  --popover-foreground: #f5efe6;
   --primary: #d8e8d8;
-  --primary-foreground: #183d2d;
+  --primary-foreground: #5fa0be;
   --secondary: #2b3b32;
   --secondary-foreground: #e9e2d7;
   --muted: #2b3b32;
@@ -129,8 +129,8 @@
     @apply cursor-pointer;
   }
   ::selection {
-    background: #f3c79b;
-    color: #2d351f;
+    background: #f2a8bc;
+    color: #5c4a3a;
   }
   input,
   textarea,

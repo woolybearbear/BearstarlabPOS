@@ -83,8 +83,8 @@ function CreatePurchaseDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] p-0 sm:max-w-2xl thin-scrollbar">
-        <DialogHeader className="border-b border-[#EEE6DA] px-6 pb-4 pt-6">
+      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-2xl thin-scrollbar">
+        <DialogHeader className="border-b border-[#F5EFE6] px-6 pb-4 pt-6">
           <DialogTitle className="font-serif text-2xl">建立採購單</DialogTitle>
           <DialogDescription>把需要補的商品放進來，收貨時會自動增加庫存。</DialogDescription>
         </DialogHeader>
@@ -114,33 +114,33 @@ function CreatePurchaseDialog({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#EEE6DA]">
-            <div className="flex items-center justify-between border-b border-[#F0E9DE] px-4 py-3">
-              <span className="text-xs font-semibold text-[#3B4A43]">採購商品</span>
+          <div className="rounded-2xl border border-[#F5EFE6]">
+            <div className="flex items-center justify-between border-b border-[#F5EFE6] px-4 py-3">
+              <span className="text-xs font-semibold text-[#5C4A3A]">採購商品</span>
               <Button size="sm" variant="outline" className="h-7 rounded-full text-[10px]" onClick={() => setItems(current => [...current, { productId: null, quantity: 1, unitCost: 0 }])}><Plus className="size-3" />加入品項</Button>
             </div>
             <div className="space-y-2 p-3">
               {items.map((item, index) => (
                 <div key={index} className="grid grid-cols-[1fr_70px_90px_30px] items-center gap-2">
-                  <select value={item.productId ?? ""} onChange={event => chooseProduct(index, Number(event.target.value))} className="h-9 min-w-0 rounded-lg border border-[#E6DDD0] bg-white px-2 text-[11px]">
+                  <select value={item.productId ?? ""} onChange={event => chooseProduct(index, Number(event.target.value))} className="h-9 min-w-0 rounded-lg border border-[#E8DDD0] bg-white px-2 text-[11px]">
                     <option value="">選擇商品</option>
                     {products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
                   </select>
                   <Input type="number" min={1} value={item.quantity || ""} onChange={event => updateItem(index, { quantity: Number(event.target.value) || 0 })} className="h-9 text-center font-display text-xs" placeholder="數量" />
                   <Input type="number" min={0} value={item.unitCost || ""} onChange={event => updateItem(index, { unitCost: Number(event.target.value) || 0 })} className="h-9 text-right font-display text-xs" placeholder="成本" />
-                  <button onClick={() => setItems(current => current.length > 1 ? current.filter((_, itemIndex) => itemIndex !== index) : current)} className="grid size-8 place-items-center rounded-full text-[#B0A595] hover:bg-[#F9E7E2] hover:text-[#B65749]"><Trash2 className="size-3.5" /></button>
+                  <button onClick={() => setItems(current => current.length > 1 ? current.filter((_, itemIndex) => itemIndex !== index) : current)} className="grid size-8 place-items-center rounded-full text-[#B0A090] hover:bg-[#F9E7E2] hover:text-[#B65749]"><Trash2 className="size-3.5" /></button>
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between border-t border-[#F0E9DE] bg-[#FBF7F0] px-4 py-3">
-              <span className="text-[10px] text-[#8A8073]">共 {validItems.length} 項商品</span>
-              <span className="font-display text-sm font-bold tabular-nums text-[#214E3B]">採購總額 {formatMoney(total)}</span>
+            <div className="flex items-center justify-between border-t border-[#F5EFE6] bg-[#FBF8F2] px-4 py-3">
+              <span className="text-[10px] text-[#8B7765]">共 {validItems.length} 項商品</span>
+              <span className="font-display text-sm font-bold tabular-nums text-[#5FA0BE]">採購總額 {formatMoney(total)}</span>
             </div>
           </div>
         </div>
-        <div className="flex justify-end gap-2 border-t border-[#EEE6DA] px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-[#F5EFE6] px-6 py-4">
           <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>取消</Button>
-          <Button onClick={submit} disabled={createMutation.isPending} className="rounded-full bg-[#214E3B] px-6">{createMutation.isPending ? "建立中…" : "建立採購單"}</Button>
+          <Button onClick={submit} disabled={createMutation.isPending} className="rounded-full bg-[#5FA0BE] px-6">{createMutation.isPending ? "建立中…" : "建立採購單"}</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -185,10 +185,10 @@ function PurchaseDetail({
   return (
     <>
       <Dialog open={Boolean(order)} onOpenChange={open => !open && onClose()}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] p-0 sm:max-w-lg thin-scrollbar">
+        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-lg thin-scrollbar">
           {order && (
             <>
-              <DialogHeader className="border-b border-[#EEE6DA] px-6 pb-4 pt-6">
+              <DialogHeader className="border-b border-[#F5EFE6] px-6 pb-4 pt-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <DialogTitle className="font-serif text-2xl">{order.orderNo}</DialogTitle>
@@ -198,21 +198,21 @@ function PurchaseDetail({
                 </div>
               </DialogHeader>
               <div className="space-y-4 px-6 py-5">
-                <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#FBF7F0] p-4 text-[11px]">
-                  <div><div className="text-[#A79C8D]">採購總額</div><div className="mt-1 font-display text-xl font-bold tabular-nums text-[#214E3B]">{formatMoney(order.total)}</div></div>
-                  <div><div className="text-[#A79C8D]">預計到貨</div><div className="mt-1 font-medium text-[#3B4A43]">{order.expectedDate || "未指定"}</div></div>
-                  <div><div className="text-[#A79C8D]">收貨時間</div><div className="mt-1 font-medium text-[#3B4A43]">{order.receivedAt ? formatDateTime(order.receivedAt) : "尚未收貨"}</div></div>
-                  <div><div className="text-[#A79C8D]">供應商電話</div><div className="mt-1 font-medium text-[#3B4A43]">{order.supplierPhone || "—"}</div></div>
+                <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#FBF8F2] p-4 text-[11px]">
+                  <div><div className="text-[#B0A090]">採購總額</div><div className="mt-1 font-display text-xl font-bold tabular-nums text-[#5FA0BE]">{formatMoney(order.total)}</div></div>
+                  <div><div className="text-[#B0A090]">預計到貨</div><div className="mt-1 font-medium text-[#5C4A3A]">{order.expectedDate || "未指定"}</div></div>
+                  <div><div className="text-[#B0A090]">收貨時間</div><div className="mt-1 font-medium text-[#5C4A3A]">{order.receivedAt ? formatDateTime(order.receivedAt) : "尚未收貨"}</div></div>
+                  <div><div className="text-[#B0A090]">供應商電話</div><div className="mt-1 font-medium text-[#5C4A3A]">{order.supplierPhone || "—"}</div></div>
                 </div>
 
-                <div className="rounded-2xl border border-[#EEE6DA]">
-                  <div className="border-b border-[#F0E9DE] px-4 py-3 text-xs font-semibold text-[#3B4A43]">商品明細</div>
+                <div className="rounded-2xl border border-[#F5EFE6]">
+                  <div className="border-b border-[#F5EFE6] px-4 py-3 text-xs font-semibold text-[#5C4A3A]">商品明細</div>
                   <div className="divide-y divide-[#F3EDE3] px-4">
                     {order.items.map(item => (
                       <div key={item.id} className="flex items-center gap-3 py-3">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[11px] font-medium text-[#3B4A43]">{item.productName}</div>
-                          <div className="mt-0.5 text-[9px] text-[#A79C8D]">{formatMoney(item.unitCost)} × {item.quantity}</div>
+                          <div className="truncate text-[11px] font-medium text-[#5C4A3A]">{item.productName}</div>
+                          <div className="mt-0.5 text-[9px] text-[#B0A090]">{formatMoney(item.unitCost)} × {item.quantity}</div>
                         </div>
                         <div className="font-display text-xs font-semibold tabular-nums">{formatMoney(item.total)}</div>
                       </div>
@@ -220,7 +220,7 @@ function PurchaseDetail({
                   </div>
                 </div>
 
-                {order.notes && <p className="rounded-xl bg-[#FBF7F0] px-3 py-2 text-[10px] leading-5 text-[#7B7164]">{order.notes}</p>}
+                {order.notes && <p className="rounded-xl bg-[#FBF8F2] px-3 py-2 text-[10px] leading-5 text-[#7A6A5A]">{order.notes}</p>}
 
                 <div className="flex flex-wrap justify-end gap-2">
                   {order.status === "ordered" || order.status === "draft" ? (
@@ -228,7 +228,7 @@ function PurchaseDetail({
                       <Button variant="outline" className="rounded-full border-[#EBCFC8] text-[#B65749]" onClick={() => cancelMutation.mutate({ id: order.id })} disabled={cancelMutation.isPending}>
                         <XCircle className="size-4" />取消採購
                       </Button>
-                      <Button className="rounded-full bg-[#214E3B]" onClick={() => setConfirmReceive(true)}>
+                      <Button className="rounded-full bg-[#5FA0BE]" onClick={() => setConfirmReceive(true)}>
                         <PackageCheck className="size-4" />確認收貨
                       </Button>
                     </>
@@ -243,14 +243,14 @@ function PurchaseDetail({
       </Dialog>
 
       <AlertDialog open={confirmReceive} onOpenChange={setConfirmReceive}>
-        <AlertDialogContent className="rounded-[24px] border-[#E9E0D3] bg-[#FFFDF8]">
+        <AlertDialogContent className="rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8]">
           <AlertDialogHeader>
             <AlertDialogTitle>確認收到這批貨了嗎？</AlertDialogTitle>
             <AlertDialogDescription>收貨後，{order?.items.length ?? 0} 項商品的庫存會立即增加，且採購單無法再修改。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-full">再檢查一下</AlertDialogCancel>
-            <AlertDialogAction className="rounded-full bg-[#214E3B]" onClick={() => order && receiveMutation.mutate({ id: order.id, staffId })}>確認收貨</AlertDialogAction>
+            <AlertDialogAction className="rounded-full bg-[#5FA0BE]" onClick={() => order && receiveMutation.mutate({ id: order.id, staffId })}>確認收貨</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -290,7 +290,7 @@ export default function Purchases() {
         eyebrow="PURCHASE ORDERS"
         title="補貨是每天的小冒險"
         description="挑選商品、記下成本，等貨到了再一鍵入庫。每一次補貨，都讓貨架更完整。"
-        actions={<Button className="rounded-full bg-[#214E3B]" onClick={() => setCreateOpen(true)}><Plus className="size-4" />建立採購單</Button>}
+        actions={<Button className="rounded-full bg-[#5FA0BE]" onClick={() => setCreateOpen(true)}><Plus className="size-4" />建立採購單</Button>}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -301,19 +301,19 @@ export default function Purchases() {
       </div>
 
       <SectionCard>
-        <div className="flex flex-col gap-3 border-b border-[#F0E9DE] p-4 sm:p-5 lg:flex-row lg:items-center">
+        <div className="flex flex-col gap-3 border-b border-[#F5EFE6] p-4 sm:p-5 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#A79C8D]" />
-            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋採購單號或供應商…" className="h-10 rounded-xl bg-[#FBF7F0] pl-10" />
+            <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#B0A090]" />
+            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋採購單號或供應商…" className="h-10 rounded-xl bg-[#FBF8F2] pl-10" />
           </div>
-          <div className="flex gap-1 overflow-x-auto rounded-full bg-[#F3EEE5] p-1 no-scrollbar">
+          <div className="flex gap-1 overflow-x-auto rounded-full bg-[#F5EFE6] p-1 no-scrollbar">
             {[
               ["all", "全部"],
               ["ordered", "待收貨"],
               ["received", "已收貨"],
               ["cancelled", "已取消"],
             ].map(([value, label]) => (
-              <button key={value} onClick={() => setStatus(value)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold", status === value ? "bg-[#FFFDF8] text-[#214E3B] shadow-sm" : "text-[#8A8073]")}>{label}</button>
+              <button key={value} onClick={() => setStatus(value)} className={cn("shrink-0 rounded-full px-3 py-1.5 text-[10px] font-semibold", status === value ? "bg-[#FFFDF8] text-[#5FA0BE] shadow-sm" : "text-[#8B7765]")}>{label}</button>
             ))}
           </div>
         </div>
@@ -323,26 +323,26 @@ export default function Purchases() {
         ) : orders?.length ? (
           <div className="divide-y divide-[#F3EDE3]">
             {orders.map(order => (
-              <div key={order.id} className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#FBF7F0]/60 sm:flex-row sm:items-center sm:px-6">
+              <div key={order.id} className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-[#FBF8F2]/60 sm:flex-row sm:items-center sm:px-6">
                 <div className="flex items-center gap-3 sm:w-[240px]">
-                  <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl", order.status === "received" ? "bg-[#EAF2EB] text-[#2C6044]" : order.status === "cancelled" ? "bg-[#F9E7E2] text-[#B65749]" : "bg-[#FBF1DD] text-[#986A1E]")}>
+                  <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl", order.status === "received" ? "bg-[#EAF4FA] text-[#2C6044]" : order.status === "cancelled" ? "bg-[#F9E7E2] text-[#B65749]" : "bg-[#FBF1DD] text-[#986A1E]")}>
                     <ClipboardList className="size-4" />
                   </div>
                   <div>
-                    <div className="font-display text-xs font-semibold text-[#3B4A43]">{order.orderNo}</div>
-                    <div className="mt-0.5 text-[10px] text-[#A79C8D]">{formatDate(order.createdAt)}</div>
+                    <div className="font-display text-xs font-semibold text-[#5C4A3A]">{order.orderNo}</div>
+                    <div className="mt-0.5 text-[10px] text-[#B0A090]">{formatDate(order.createdAt)}</div>
                   </div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-[#3B4A43]">{order.supplierName}</div>
-                  <div className="mt-0.5 text-[10px] text-[#A79C8D]">{order.items.length} 項 · 預計 {order.expectedDate || "未指定"} 到貨</div>
+                  <div className="text-xs font-semibold text-[#5C4A3A]">{order.supplierName}</div>
+                  <div className="mt-0.5 text-[10px] text-[#B0A090]">{order.items.length} 項 · 預計 {order.expectedDate || "未指定"} 到貨</div>
                 </div>
                 <div className="flex items-center gap-3 sm:w-[180px] sm:justify-end">
                   <div className="text-right">
-                    <div className="font-display text-sm font-bold tabular-nums text-[#2B3D34]">{formatMoney(order.total)}</div>
+                    <div className="font-display text-sm font-bold tabular-nums text-[#5C4A3A]">{formatMoney(order.total)}</div>
                     <StatusBadge status={order.status} className="mt-1" />
                   </div>
-                  <Button variant="outline" size="sm" className="h-8 rounded-full border-[#DED3C3] text-[10px]" onClick={() => setDetail(order)}>
+                  <Button variant="outline" size="sm" className="h-8 rounded-full border-[#E8DDD0] text-[10px]" onClick={() => setDetail(order)}>
                     <Eye className="size-3.5" />查看
                   </Button>
                 </div>
@@ -350,7 +350,7 @@ export default function Purchases() {
             ))}
           </div>
         ) : (
-          <EmptyState icon={ClipboardList} title="還沒有採購單" description="下一次補貨，就從建立採購單開始。" action={<Button className="rounded-full bg-[#214E3B]" onClick={() => setCreateOpen(true)}><Plus className="size-4" />建立採購單</Button>} />
+          <EmptyState icon={ClipboardList} title="還沒有採購單" description="下一次補貨，就從建立採購單開始。" action={<Button className="rounded-full bg-[#5FA0BE]" onClick={() => setCreateOpen(true)}><Plus className="size-4" />建立採購單</Button>} />
         )}
       </SectionCard>
 

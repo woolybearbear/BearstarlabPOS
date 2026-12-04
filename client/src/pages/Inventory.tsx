@@ -70,29 +70,29 @@ function AdjustDialog({
 
   return (
     <Dialog open={Boolean(product)} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] sm:max-w-md">
+      <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">調整庫存</DialogTitle>
           <DialogDescription>{product?.name}</DialogDescription>
         </DialogHeader>
         {product && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-2xl bg-[#FBF7F0] p-4">
+            <div className="flex items-center justify-between rounded-2xl bg-[#FBF8F2] p-4">
               <div>
-                <div className="text-[10px] text-[#A79C8D]">目前庫存</div>
-                <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#2B3D34]">{product.stock} <span className="text-xs font-normal text-[#8A8073]">{product.unit}</span></div>
+                <div className="text-[10px] text-[#B0A090]">目前庫存</div>
+                <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#5C4A3A]">{product.stock} <span className="text-xs font-normal text-[#8B7765]">{product.unit}</span></div>
               </div>
               <div className="text-right">
-                <div className="text-[10px] text-[#A79C8D]">調整後</div>
-                <div className={cn("mt-1 font-display text-2xl font-bold tabular-nums", preview < 0 ? "text-[#B65749]" : "text-[#214E3B]")}>{preview}</div>
+                <div className="text-[10px] text-[#B0A090]">調整後</div>
+                <div className={cn("mt-1 font-display text-2xl font-bold tabular-nums", preview < 0 ? "text-[#B65749]" : "text-[#5FA0BE]")}>{preview}</div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => setDirection("in")} className={cn("flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold", direction === "in" ? "border-[#214E3B] bg-[#EAF2EB] text-[#214E3B]" : "border-[#E6DDD0] text-[#7B7164]")}>
+              <button onClick={() => setDirection("in")} className={cn("flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold", direction === "in" ? "border-[#5FA0BE] bg-[#EAF4FA] text-[#5FA0BE]" : "border-[#E8DDD0] text-[#7A6A5A]")}>
                 <ArrowDownToLine className="size-4" /> 入庫
               </button>
-              <button onClick={() => setDirection("out")} className={cn("flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold", direction === "out" ? "border-[#B65749] bg-[#F9E7E2] text-[#B65749]" : "border-[#E6DDD0] text-[#7B7164]")}>
+              <button onClick={() => setDirection("out")} className={cn("flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-semibold", direction === "out" ? "border-[#B65749] bg-[#F9E7E2] text-[#B65749]" : "border-[#E8DDD0] text-[#7A6A5A]")}>
                 <ArrowUpFromLine className="size-4" /> 出庫
               </button>
             </div>
@@ -113,8 +113,8 @@ function AdjustDialog({
 
             {direction === "out" && (
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => setType("adjustment")} className={cn("rounded-xl border px-3 py-2 text-[11px] font-semibold", type === "adjustment" ? "border-[#214E3B] bg-[#EAF2EB] text-[#214E3B]" : "border-[#E6DDD0] text-[#7B7164]")}>盤點／修正</button>
-                <button onClick={() => setType("damage")} className={cn("rounded-xl border px-3 py-2 text-[11px] font-semibold", type === "damage" ? "border-[#B65749] bg-[#F9E7E2] text-[#B65749]" : "border-[#E6DDD0] text-[#7B7164]")}>破損報廢</button>
+                <button onClick={() => setType("adjustment")} className={cn("rounded-xl border px-3 py-2 text-[11px] font-semibold", type === "adjustment" ? "border-[#5FA0BE] bg-[#EAF4FA] text-[#5FA0BE]" : "border-[#E8DDD0] text-[#7A6A5A]")}>盤點／修正</button>
+                <button onClick={() => setType("damage")} className={cn("rounded-xl border px-3 py-2 text-[11px] font-semibold", type === "damage" ? "border-[#B65749] bg-[#F9E7E2] text-[#B65749]" : "border-[#E8DDD0] text-[#7A6A5A]")}>破損報廢</button>
               </div>
             )}
 
@@ -127,7 +127,7 @@ function AdjustDialog({
 
             <div className="flex justify-end gap-2">
               <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>取消</Button>
-              <Button onClick={submit} disabled={mutation.isPending || preview < 0 || quantity <= 0} className="rounded-full bg-[#214E3B] px-6">{mutation.isPending ? "更新中…" : "確認調整"}</Button>
+              <Button onClick={submit} disabled={mutation.isPending || preview < 0 || quantity <= 0} className="rounded-full bg-[#5FA0BE] px-6">{mutation.isPending ? "更新中…" : "確認調整"}</Button>
             </div>
           </div>
         )}
@@ -168,9 +168,9 @@ export default function Inventory() {
         title="庫存，剛剛好就好"
         description="每一包紙棉、每一罐零食都有它的位置。盤點、補貨與報損，都留下清楚的紀錄。"
         actions={
-          <div className="flex rounded-full border border-[#DED3C3] bg-[#FFFDF8] p-1">
-            <button onClick={() => setTab("overview")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "overview" ? "bg-[#214E3B] text-[#FFF8EC]" : "text-[#7B7164]")}><Boxes className="size-3.5" />庫存總覽</button>
-            <button onClick={() => setTab("movements")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "movements" ? "bg-[#214E3B] text-[#FFF8EC]" : "text-[#7B7164]")}><History className="size-3.5" />異動紀錄</button>
+          <div className="flex rounded-full border border-[#E8DDD0] bg-[#FFFDF8] p-1">
+            <button onClick={() => setTab("overview")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "overview" ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}><Boxes className="size-3.5" />庫存總覽</button>
+            <button onClick={() => setTab("movements")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "movements" ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}><History className="size-3.5" />異動紀錄</button>
           </div>
         }
       />
@@ -184,12 +184,12 @@ export default function Inventory() {
 
       {tab === "overview" ? (
         <SectionCard>
-          <div className="flex flex-col gap-3 border-b border-[#F0E9DE] p-4 sm:flex-row sm:items-center sm:p-5">
+          <div className="flex flex-col gap-3 border-b border-[#F5EFE6] p-4 sm:flex-row sm:items-center sm:p-5">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#A79C8D]" />
-              <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋商品或 SKU…" className="h-10 rounded-xl bg-[#FBF7F0] pl-10" />
+              <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#B0A090]" />
+              <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋商品或 SKU…" className="h-10 rounded-xl bg-[#FBF8F2] pl-10" />
             </div>
-            <button onClick={() => setLowOnly(value => !value)} className={cn("flex items-center justify-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold", lowOnly ? "bg-[#F8E5DF] text-[#B65749]" : "bg-[#F3EEE5] text-[#7B7164]")}>
+            <button onClick={() => setLowOnly(value => !value)} className={cn("flex items-center justify-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold", lowOnly ? "bg-[#F8E5DF] text-[#B65749]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>
               <SlidersHorizontal className="size-3.5" />
               只看低庫存
             </button>
@@ -201,7 +201,7 @@ export default function Inventory() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
-                  <tr className="border-b border-[#F0E9DE] text-left text-[10px] uppercase tracking-wide text-[#A79C8D]">
+                  <tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]">
                     <th className="px-5 py-3 font-medium">商品</th>
                     <th className="px-3 py-3 font-medium">分類</th>
                     <th className="px-3 py-3 text-center font-medium">目前庫存</th>
@@ -212,22 +212,22 @@ export default function Inventory() {
                 </thead>
                 <tbody>
                   {filtered.map(product => (
-                    <tr key={product.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF7F0]/60">
+                    <tr key={product.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="grid size-10 place-items-center rounded-xl bg-[#F7F1E7] text-lg">{product.emoji}</div>
+                          <div className="grid size-10 place-items-center rounded-xl bg-[#EAF4FA] text-lg">{product.emoji}</div>
                           <div>
-                            <div className="max-w-[280px] truncate text-xs font-semibold text-[#3B4A43]">{product.name}</div>
-                            <div className="mt-0.5 font-display text-[9px] text-[#A79C8D]">{product.sku}</div>
+                            <div className="max-w-[280px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</div>
+                            <div className="mt-0.5 font-display text-[9px] text-[#B0A090]">{product.sku}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-[11px] text-[#7B7164]">{product.categoryName}</td>
+                      <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{product.categoryName}</td>
                       <td className="px-3 py-3 text-center"><StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} /></td>
-                      <td className="px-3 py-3 text-center font-display text-xs tabular-nums text-[#8A8073]">{product.safetyStock}</td>
+                      <td className="px-3 py-3 text-center font-display text-xs tabular-nums text-[#8B7765]">{product.safetyStock}</td>
                       <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#5E554A]">{formatMoney(product.stock * product.cost)}</td>
                       <td className="px-5 py-3 text-right">
-                        <Button size="sm" variant="outline" className="h-8 rounded-full border-[#DED3C3] text-[10px]" onClick={() => setAdjustProduct(product)}>
+                        <Button size="sm" variant="outline" className="h-8 rounded-full border-[#E8DDD0] text-[10px]" onClick={() => setAdjustProduct(product)}>
                           調整庫存
                         </Button>
                       </td>
@@ -242,10 +242,10 @@ export default function Inventory() {
         </SectionCard>
       ) : (
         <SectionCard>
-          <div className="border-b border-[#F0E9DE] p-4 sm:p-5">
+          <div className="border-b border-[#F5EFE6] p-4 sm:p-5">
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#A79C8D]" />
-              <Input value={movementSearch} onChange={event => setMovementSearch(event.target.value)} placeholder="搜尋商品、單號或備註…" className="h-10 rounded-xl bg-[#FBF7F0] pl-10" />
+              <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#B0A090]" />
+              <Input value={movementSearch} onChange={event => setMovementSearch(event.target.value)} placeholder="搜尋商品、單號或備註…" className="h-10 rounded-xl bg-[#FBF8F2] pl-10" />
             </div>
           </div>
           {movementsLoading ? (
@@ -254,21 +254,21 @@ export default function Inventory() {
             <div className="divide-y divide-[#F3EDE3]">
               {filteredMovements.map(movement => (
                 <div key={movement.id} className="flex items-center gap-3 px-4 py-3.5 sm:px-6">
-                  <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl", movement.quantity > 0 ? "bg-[#EAF2EB] text-[#2C6044]" : "bg-[#F8E5DF] text-[#B65749]")}>
+                  <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl", movement.quantity > 0 ? "bg-[#EAF4FA] text-[#2C6044]" : "bg-[#F8E5DF] text-[#B65749]")}>
                     {movement.quantity > 0 ? <ArrowDownToLine className="size-4" /> : <ArrowUpFromLine className="size-4" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-xs font-semibold text-[#3B4A43]">{movement.productName}</span>
-                      <span className="rounded-full bg-[#F3EEE5] px-2 py-0.5 text-[9px] font-medium text-[#7B7164]">{movementLabels[movement.type] ?? movement.type}</span>
+                      <span className="truncate text-xs font-semibold text-[#5C4A3A]">{movement.productName}</span>
+                      <span className="rounded-full bg-[#F5EFE6] px-2 py-0.5 text-[9px] font-medium text-[#7A6A5A]">{movementLabels[movement.type] ?? movement.type}</span>
                     </div>
-                    <div className="mt-1 text-[10px] text-[#A79C8D]">
+                    <div className="mt-1 text-[10px] text-[#B0A090]">
                       {formatDateTime(movement.createdAt)} · {movement.staffName}{movement.reference ? ` · ${movement.reference}` : ""}{movement.note ? ` · ${movement.note}` : ""}
                     </div>
                   </div>
                   <div className="text-right">
                     <div className={cn("font-display text-sm font-bold tabular-nums", movement.quantity > 0 ? "text-[#2C6044]" : "text-[#B65749]")}>{movement.quantity > 0 ? "+" : ""}{movement.quantity}</div>
-                    <div className="text-[9px] text-[#A79C8D]">{movement.beforeStock} → {movement.afterStock}</div>
+                    <div className="text-[9px] text-[#B0A090]">{movement.beforeStock} → {movement.afterStock}</div>
                   </div>
                 </div>
               ))}

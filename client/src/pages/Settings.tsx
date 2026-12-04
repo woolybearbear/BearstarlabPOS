@@ -44,7 +44,7 @@ function StaffDialog({ open, onOpenChange, person }: { open: boolean; onOpenChan
   const [name, setName] = useState("");
   const [role, setRole] = useState<"owner" | "manager" | "cashier">("cashier");
   const [phone, setPhone] = useState("");
-  const [color, setColor] = useState("#214E3B");
+  const [color, setColor] = useState("#5FA0BE");
   const [active, setActive] = useState(true);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ function StaffDialog({ open, onOpenChange, person }: { open: boolean; onOpenChan
     setName(person?.name ?? "");
     setRole(person?.role ?? "cashier");
     setPhone(person?.phone ?? "");
-    setColor(person?.color ?? "#214E3B");
+    setColor(person?.color ?? "#5FA0BE");
     setActive(person?.active ?? true);
   }, [open, person]);
 
@@ -83,7 +83,7 @@ function StaffDialog({ open, onOpenChange, person }: { open: boolean; onOpenChan
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] sm:max-w-md">
+      <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">{person ? "編輯員工" : "新增員工"}</DialogTitle>
           <DialogDescription>員工資料會出現在收銀台的經手人選單。</DialogDescription>
@@ -104,7 +104,7 @@ function StaffDialog({ open, onOpenChange, person }: { open: boolean; onOpenChan
             </div>
             <div>
               <Label>代表色</Label>
-              <div className="mt-1.5 flex h-10 items-center gap-2 rounded-md border border-input px-3"><input type="color" value={color} onChange={event => setColor(event.target.value)} className="size-6 rounded border-0 bg-transparent p-0" /><span className="font-display text-[11px] text-[#7B7164]">{color}</span></div>
+              <div className="mt-1.5 flex h-10 items-center gap-2 rounded-md border border-input px-3"><input type="color" value={color} onChange={event => setColor(event.target.value)} className="size-6 rounded border-0 bg-transparent p-0" /><span className="font-display text-[11px] text-[#7A6A5A]">{color}</span></div>
             </div>
           </div>
           <div>
@@ -112,14 +112,14 @@ function StaffDialog({ open, onOpenChange, person }: { open: boolean; onOpenChan
             <Input value={phone} onChange={event => setPhone(event.target.value)} className="mt-1.5" placeholder="0912-000-111" />
           </div>
           {person && (
-            <label className="flex items-center gap-2 text-sm text-[#4E5B54]">
-              <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} className="size-4 accent-[#214E3B]" />
+            <label className="flex items-center gap-2 text-sm text-[#7A6A5A]">
+              <input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} className="size-4 accent-[#5FA0BE]" />
               啟用這位員工
             </label>
           )}
           <div className="flex justify-end gap-2">
             <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>取消</Button>
-            <Button onClick={submit} disabled={pending} className="rounded-full bg-[#214E3B] px-6">{pending ? "儲存中…" : person ? "儲存變更" : "新增員工"}</Button>
+            <Button onClick={submit} disabled={pending} className="rounded-full bg-[#5FA0BE] px-6">{pending ? "儲存中…" : person ? "儲存變更" : "新增員工"}</Button>
           </div>
         </div>
       </DialogContent>
@@ -180,12 +180,12 @@ export default function Settings() {
         eyebrow="STORE SETTINGS"
         title="把熊星研所，調成你的樣子"
         description="門市名稱、收據問候、點數規則與員工資料，都在這裡慢慢長成自己的樣子。"
-        actions={<Button onClick={save} disabled={saveMutation.isPending || !loaded} className="rounded-full bg-[#214E3B]"><Save className="size-4" />{saveMutation.isPending ? "儲存中…" : "儲存設定"}</Button>}
+        actions={<Button onClick={save} disabled={saveMutation.isPending || !loaded} className="rounded-full bg-[#5FA0BE]"><Save className="size-4" />{saveMutation.isPending ? "儲存中…" : "儲存設定"}</Button>}
       />
 
-      <div className="flex gap-1 overflow-x-auto rounded-full border border-[#E9E0D3] bg-[#FFFDF8] p-1 no-scrollbar sm:w-fit">
+      <div className="flex gap-1 overflow-x-auto rounded-full border border-[#E8DDD0] bg-[#FFFDF8] p-1 no-scrollbar sm:w-fit">
         {tabs.map(item => (
-          <button key={item.key} onClick={() => setTab(item.key)} className={cn("flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold", tab === item.key ? "bg-[#214E3B] text-[#FFF8EC]" : "text-[#7B7164]")}>
+          <button key={item.key} onClick={() => setTab(item.key)} className={cn("flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[11px] font-semibold", tab === item.key ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}>
             <item.icon className="size-3.5" />{item.label}
           </button>
         ))}
@@ -222,18 +222,18 @@ export default function Settings() {
 
           <SectionCard title="收據預覽" description="80mm 感熱紙的實際排版。">
             <div className="px-5 pb-5 pt-3 sm:px-6">
-              <div className="receipt-paper rounded-xl border border-dashed border-[#D8CEBE] p-5 text-center">
-                <div className="font-serif text-lg font-bold tracking-[0.16em] text-[#214E3B]">{draft.storeName || "熊星研所"}</div>
-                <div className="mt-1 text-[8px] tracking-[0.16em] text-[#A79C8D]">HAMSTER SUPPLY & DAILY GOODS</div>
-                {draft.taxId && <div className="mt-2 text-[9px] text-[#7B7164]">統編 {draft.taxId}</div>}
-                {draft.phone && <div className="mt-0.5 text-[9px] text-[#7B7164]">{draft.phone}</div>}
-                {draft.address && <div className="mt-0.5 text-[9px] leading-4 text-[#7B7164]">{draft.address}</div>}
+              <div className="receipt-paper rounded-xl border border-dashed border-[#E8DDD0] p-5 text-center">
+                <div className="font-serif text-lg font-bold tracking-[0.16em] text-[#5FA0BE]">{draft.storeName || "熊星研所"}</div>
+                <div className="mt-1 text-[8px] tracking-[0.16em] text-[#B0A090]">HAMSTER SUPPLY & DAILY GOODS</div>
+                {draft.taxId && <div className="mt-2 text-[9px] text-[#7A6A5A]">統編 {draft.taxId}</div>}
+                {draft.phone && <div className="mt-0.5 text-[9px] text-[#7A6A5A]">{draft.phone}</div>}
+                {draft.address && <div className="mt-0.5 text-[9px] leading-4 text-[#7A6A5A]">{draft.address}</div>}
                 <div className="my-3 border-t border-dashed border-[#CFC3B2]" />
-                <div className="space-y-1.5 text-left text-[9px]"><div className="flex justify-between"><span className="text-[#7B7164]">天然紙棉墊材 1kg</span><span className="font-display font-semibold">NT$ 280</span></div><div className="flex justify-between"><span className="text-[#7B7164]">倉鼠綜合主食 500g</span><span className="font-display font-semibold">NT$ 320</span></div></div>
-                <div className="my-3 border-t-2 border-[#214E3B]" />
-                <div className="flex items-end justify-between"><span className="text-[10px] font-semibold">應付總額</span><span className="font-display text-xl font-extrabold text-[#214E3B]">NT$ 600</span></div>
-                <div className="mt-3 whitespace-pre-line text-[8px] leading-4 text-[#7B7164]">{draft.receiptFooter || "謝謝光臨，歡迎再來。"}</div>
-                <div className="mt-2 text-[7px] tracking-[0.3em] text-[#B0A595]">🐹 ✦ 🐹</div>
+                <div className="space-y-1.5 text-left text-[9px]"><div className="flex justify-between"><span className="text-[#7A6A5A]">天然紙棉墊材 1kg</span><span className="font-display font-semibold">NT$ 280</span></div><div className="flex justify-between"><span className="text-[#7A6A5A]">倉鼠綜合主食 500g</span><span className="font-display font-semibold">NT$ 320</span></div></div>
+                <div className="my-3 border-t-2 border-[#5FA0BE]" />
+                <div className="flex items-end justify-between"><span className="text-[10px] font-semibold">應付總額</span><span className="font-display text-xl font-extrabold text-[#5FA0BE]">NT$ 600</span></div>
+                <div className="mt-3 whitespace-pre-line text-[8px] leading-4 text-[#7A6A5A]">{draft.receiptFooter || "謝謝光臨，歡迎再來。"}</div>
+                <div className="mt-2 text-[7px] tracking-[0.3em] text-[#B0A090]">🐹 ✦ 🐹</div>
               </div>
             </div>
           </SectionCard>
@@ -245,9 +245,9 @@ export default function Settings() {
               <div>
                 <Label>營業稅率（%）</Label>
                 <Input type="number" min={0} max={30} value={draft.taxRate || ""} onChange={event => setDraft({ ...draft, taxRate: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
-                <p className="mt-1 text-[10px] text-[#A79C8D]">台灣一般營業稅為 5%。結帳金額不會因稅率改變。</p>
+                <p className="mt-1 text-[10px] text-[#B0A090]">台灣一般營業稅為 5%。結帳金額不會因稅率改變。</p>
               </div>
-              <div className="rounded-2xl bg-[#FBF7F0] p-4 text-[11px] text-[#7B7164]"><ReceiptText className="mb-2 size-4 text-[#B98226]" />收據會自動拆分「內含稅額」，方便日後申報與對帳。</div>
+              <div className="rounded-2xl bg-[#FBF8F2] p-4 text-[11px] text-[#7A6A5A]"><ReceiptText className="mb-2 size-4 text-[#B98226]" />收據會自動拆分「內含稅額」，方便日後申報與對帳。</div>
             </div>
           </SectionCard>
 
@@ -266,19 +266,19 @@ export default function Settings() {
               <div>
                 <Label>全域低庫存提醒門檻</Label>
                 <Input type="number" min={0} value={draft.lowStockThreshold || ""} onChange={event => setDraft({ ...draft, lowStockThreshold: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
-                <p className="mt-1 text-[10px] text-[#A79C8D]">個別商品仍以自己的安全庫存為準；此數值可作為新商品的預設值。</p>
+                <p className="mt-1 text-[10px] text-[#B0A090]">個別商品仍以自己的安全庫存為準；此數值可作為新商品的預設值。</p>
               </div>
-              <label className="flex items-start gap-3 rounded-xl border border-[#EEE6DA] p-3 text-[11px] text-[#4E5B54]">
-                <input type="checkbox" checked={draft.allowNegativeStock} onChange={event => setDraft({ ...draft, allowNegativeStock: event.target.checked })} className="mt-0.5 size-4 accent-[#214E3B]" />
-                <span><span className="font-semibold">允許負庫存結帳</span><br /><span className="text-[10px] text-[#A79C8D]">一般建議關閉，避免帳面庫存與實際不符。</span></span>
+              <label className="flex items-start gap-3 rounded-xl border border-[#F5EFE6] p-3 text-[11px] text-[#7A6A5A]">
+                <input type="checkbox" checked={draft.allowNegativeStock} onChange={event => setDraft({ ...draft, allowNegativeStock: event.target.checked })} className="mt-0.5 size-4 accent-[#5FA0BE]" />
+                <span><span className="font-semibold">允許負庫存結帳</span><br /><span className="text-[10px] text-[#B0A090]">一般建議關閉，避免帳面庫存與實際不符。</span></span>
               </label>
             </div>
           </SectionCard>
 
           <SectionCard title="品牌小提醒" description="這些話，會出現在日常營運裡。">
             <div className="space-y-3 px-5 pb-5 pt-4 sm:px-6">
-              <div className="rounded-2xl bg-[#214E3B] p-5 text-[#FFF8EC]"><div className="flex items-center gap-2 text-[10px] text-[#B9CEBD]"><Palette className="size-3.5" />品牌核心</div><p className="mt-2 font-serif text-lg font-bold leading-7">為倉鼠與飼主，補給每一個溫柔的日常。</p></div>
-              <div className="flex items-center gap-2 rounded-xl bg-[#FBF7F0] px-3 py-2 text-[10px] text-[#8A8073]"><ShieldCheck className="size-3.5 text-[#214E3B]" />所有 POS 寫入均需登入，並保留經手人與時間。</div>
+              <div className="rounded-2xl bg-[#5FA0BE] p-5 text-[#FFFDF8]"><div className="flex items-center gap-2 text-[10px] text-[#EAF4FA]"><Palette className="size-3.5" />品牌核心</div><p className="mt-2 font-serif text-lg font-bold leading-7">為倉鼠與飼主，補給每一個溫柔的日常。</p></div>
+              <div className="flex items-center gap-2 rounded-xl bg-[#FBF8F2] px-3 py-2 text-[10px] text-[#8B7765]"><ShieldCheck className="size-3.5 text-[#5FA0BE]" />所有 POS 寫入均需登入，並保留經手人與時間。</div>
             </div>
           </SectionCard>
         </div>
@@ -286,7 +286,7 @@ export default function Settings() {
         <SectionCard
           title="員工資料"
           description="收銀台會用這些名字記錄經手人。"
-          action={<Button size="sm" className="rounded-full bg-[#214E3B]" onClick={() => { setEditingStaff(null); setStaffOpen(true); }}><Plus className="size-3.5" />新增員工</Button>}
+          action={<Button size="sm" className="rounded-full bg-[#5FA0BE]" onClick={() => { setEditingStaff(null); setStaffOpen(true); }}><Plus className="size-3.5" />新增員工</Button>}
         >
           {staffLoading ? (
             <div className="space-y-3 p-5">{Array.from({ length: 3 }).map((_, index) => <Skeleton key={index} className="h-16 rounded-xl" />)}</div>
@@ -296,10 +296,10 @@ export default function Settings() {
                 <div key={person.id} className={cn("flex items-center gap-3 px-5 py-4 sm:px-6", !person.active && "opacity-55")}>
                   <div className="grid size-10 place-items-center rounded-full font-serif text-sm font-bold text-white" style={{ backgroundColor: person.color }}>{person.name.slice(0, 2)}</div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2"><span className="text-xs font-semibold text-[#3B4A43]">{person.name}</span><span className="rounded-full bg-[#F3EEE5] px-2 py-0.5 text-[9px] text-[#7B7164]">{roleLabels[person.role]}</span>{!person.active && <span className="text-[9px] text-[#B65749]">已停用</span>}</div>
-                    <div className="mt-0.5 text-[10px] text-[#A79C8D]">{person.phone || "未填寫電話"} · 建立於 {new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(person.createdAt))}</div>
+                    <div className="flex items-center gap-2"><span className="text-xs font-semibold text-[#5C4A3A]">{person.name}</span><span className="rounded-full bg-[#F5EFE6] px-2 py-0.5 text-[9px] text-[#7A6A5A]">{roleLabels[person.role]}</span>{!person.active && <span className="text-[9px] text-[#B65749]">已停用</span>}</div>
+                    <div className="mt-0.5 text-[10px] text-[#B0A090]">{person.phone || "未填寫電話"} · 建立於 {new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(person.createdAt))}</div>
                   </div>
-                  <button onClick={() => { setEditingStaff(person); setStaffOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8A8073] hover:bg-[#F3EEE5] hover:text-[#214E3B]" aria-label="編輯員工"><Pencil className="size-3.5" /></button>
+                  <button onClick={() => { setEditingStaff(person); setStaffOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8B7765] hover:bg-[#F5EFE6] hover:text-[#5FA0BE]" aria-label="編輯員工"><Pencil className="size-3.5" /></button>
                 </div>
               ))}
             </div>

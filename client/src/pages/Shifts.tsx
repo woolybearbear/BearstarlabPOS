@@ -38,7 +38,7 @@ function OpenShiftDialog({ open, onOpenChange, staff }: { open: boolean; onOpenC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] sm:max-w-md">
+      <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">開始今天的班次</DialogTitle>
           <DialogDescription>先點一下抽屜裡的零用金，讓今天的現金有起點。</DialogDescription>
@@ -55,7 +55,7 @@ function OpenShiftDialog({ open, onOpenChange, staff }: { open: boolean; onOpenC
             <Label>開班零用金（NT$）</Label>
             <Input type="number" min={0} value={openingFloat || ""} onChange={event => setOpeningFloat(Number(event.target.value) || 0)} className="mt-1.5 font-display text-xl" />
             <div className="mt-2 flex gap-2">
-              {[1000, 2000, 3000, 5000].map(value => <button key={value} onClick={() => setOpeningFloat(value)} className="rounded-full border border-[#E6DDD0] px-3 py-1 font-display text-[10px] font-semibold text-[#7B7164] hover:border-[#214E3B]">{value}</button>)}
+              {[1000, 2000, 3000, 5000].map(value => <button key={value} onClick={() => setOpeningFloat(value)} className="rounded-full border border-[#E8DDD0] px-3 py-1 font-display text-[10px] font-semibold text-[#7A6A5A] hover:border-[#5FA0BE]">{value}</button>)}
             </div>
           </div>
           <div>
@@ -64,7 +64,7 @@ function OpenShiftDialog({ open, onOpenChange, staff }: { open: boolean; onOpenC
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>取消</Button>
-            <Button onClick={() => mutation.mutate({ staffId, openingFloat, note: note || undefined })} disabled={mutation.isPending} className="rounded-full bg-[#214E3B] px-6">{mutation.isPending ? "開班中…" : "確認開班"}</Button>
+            <Button onClick={() => mutation.mutate({ staffId, openingFloat, note: note || undefined })} disabled={mutation.isPending} className="rounded-full bg-[#5FA0BE] px-6">{mutation.isPending ? "開班中…" : "確認開班"}</Button>
           </div>
         </div>
       </DialogContent>
@@ -99,22 +99,22 @@ function CloseShiftDialog({ open, onOpenChange, shift }: { open: boolean; onOpen
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-[26px] border-[#E9E0D3] bg-[#FFFDF8] sm:max-w-md">
+      <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">關班與現金對帳</DialogTitle>
           <DialogDescription>點一下抽屜裡的現金，和系統預估對照。</DialogDescription>
         </DialogHeader>
         {shift && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#FBF7F0] p-4 text-[11px]">
-              <div><div className="text-[#A79C8D]">開班零用金</div><div className="mt-1 font-display text-lg font-semibold tabular-nums">{formatMoney(shift.openingFloat)}</div></div>
-              <div><div className="text-[#A79C8D]">系統預估現金</div><div className="mt-1 font-display text-lg font-bold tabular-nums text-[#214E3B]">{formatMoney(shift.expectedCash)}</div></div>
+            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#FBF8F2] p-4 text-[11px]">
+              <div><div className="text-[#B0A090]">開班零用金</div><div className="mt-1 font-display text-lg font-semibold tabular-nums">{formatMoney(shift.openingFloat)}</div></div>
+              <div><div className="text-[#B0A090]">系統預估現金</div><div className="mt-1 font-display text-lg font-bold tabular-nums text-[#5FA0BE]">{formatMoney(shift.expectedCash)}</div></div>
             </div>
             <div>
               <Label>實際點鈔金額（NT$）</Label>
               <Input type="number" min={0} value={actualCash || ""} onChange={event => setActualCash(Number(event.target.value) || 0)} className="mt-1.5 font-display text-xl" />
             </div>
-            <div className={cn("flex items-center justify-between rounded-2xl px-4 py-3", difference === 0 ? "bg-[#EAF2EB] text-[#2C6044]" : "bg-[#F9E7E2] text-[#B65749]")}>
+            <div className={cn("flex items-center justify-between rounded-2xl px-4 py-3", difference === 0 ? "bg-[#EAF4FA] text-[#2C6044]" : "bg-[#F9E7E2] text-[#B65749]")}>
               <span className="text-[11px] font-medium">{difference === 0 ? "現金相符" : difference > 0 ? "現金多出" : "現金短少"}</span>
               <span className="font-display text-xl font-bold tabular-nums">{difference > 0 ? "+" : ""}{formatMoney(difference)}</span>
             </div>
@@ -159,7 +159,7 @@ export default function Shifts() {
         description="開班有起點，關班有交代。每一筆現金銷售與退款，都讓對帳更清楚。"
         actions={
           !current ? (
-            <Button className="rounded-full bg-[#214E3B]" onClick={() => setOpenDialog(true)}><PlayCircle className="size-4" />開始新班次</Button>
+            <Button className="rounded-full bg-[#5FA0BE]" onClick={() => setOpenDialog(true)}><PlayCircle className="size-4" />開始新班次</Button>
           ) : (
             <Button variant="outline" className="rounded-full border-[#EBCFC8] text-[#B65749]" onClick={() => setCloseDialog(true)}><LockKeyhole className="size-4" />關班對帳</Button>
           )
@@ -177,23 +177,23 @@ export default function Shifts() {
         <Skeleton className="h-[300px] rounded-[22px]" />
       ) : current ? (
         <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-          <div className="relative overflow-hidden rounded-[26px] bg-[#214E3B] p-6 text-[#FFF8EC] sm:p-8">
-            <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-[#F2B84B]/10 blur-2xl" />
+          <div className="relative overflow-hidden rounded-[26px] bg-[#5FA0BE] p-6 text-[#FFFDF8] sm:p-8">
+            <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-[#F5C842]/10 blur-2xl" />
             <div className="relative">
-              <div className="flex items-center gap-2 text-[11px] text-[#B9CEBD]"><span className="size-2 animate-soft-pulse rounded-full bg-[#8ED39B]" />進行中的班次</div>
+              <div className="flex items-center gap-2 text-[11px] text-[#EAF4FA]"><span className="size-2 animate-soft-pulse rounded-full bg-[#8ED39B]" />進行中的班次</div>
               <h2 className="mt-3 font-serif text-3xl font-bold">{current.staffName}，今天辛苦了</h2>
-              <p className="mt-2 text-[12px] text-[#B9CEBD]">從 {formatTime(current.openedAt)} 開始，已經完成 {current.ordersCount} 筆交易。</p>
+              <p className="mt-2 text-[12px] text-[#EAF4FA]">從 {formatTime(current.openedAt)} 開始，已經完成 {current.ordersCount} 筆交易。</p>
 
               <div className="mt-7 grid grid-cols-2 gap-5 sm:grid-cols-4">
-                <div><div className="text-[10px] text-[#8EAA96]">營業額</div><div className="mt-1 font-display text-2xl font-bold tabular-nums">{formatMoney(current.totalSales)}</div></div>
-                <div><div className="text-[10px] text-[#8EAA96]">現金銷售</div><div className="mt-1 font-display text-2xl font-bold tabular-nums">{formatMoney(current.cashSales)}</div></div>
-                <div><div className="text-[10px] text-[#8EAA96]">開班零用金</div><div className="mt-1 font-display text-2xl font-bold tabular-nums">{formatMoney(current.openingFloat)}</div></div>
-                <div><div className="text-[10px] text-[#8EAA96]">預估現金</div><div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#F2B84B]">{formatMoney(current.expectedCash)}</div></div>
+                <div><div className="text-[10px] text-[#D8EBF5]">營業額</div><div className="mt-1 font-display text-2xl font-bold tabular-nums">{formatMoney(current.totalSales)}</div></div>
+                <div><div className="text-[10px] text-[#D8EBF5]">現金銷售</div><div className="mt-1 font-display text-2xl font-bold tabular-nums">{formatMoney(current.cashSales)}</div></div>
+                <div><div className="text-[10px] text-[#D8EBF5]">開班零用金</div><div className="mt-1 font-display text-2xl font-bold tabular-nums">{formatMoney(current.openingFloat)}</div></div>
+                <div><div className="text-[10px] text-[#D8EBF5]">預估現金</div><div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#F5C842]">{formatMoney(current.expectedCash)}</div></div>
               </div>
 
               <div className="mt-7 flex flex-wrap gap-2">
-                <Button onClick={() => setCloseDialog(true)} className="rounded-full bg-[#F2B84B] text-[#2D351F] hover:bg-[#EAB247]"><LockKeyhole className="size-4" />關班對帳</Button>
-                <div className="rounded-full border border-white/15 px-3 py-2 text-[10px] text-[#B9CEBD]">退款合計 {formatMoney(current.refundsTotal)}</div>
+                <Button onClick={() => setCloseDialog(true)} className="rounded-full bg-[#F5C842] text-[#5C4A3A] hover:bg-[#EAB247]"><LockKeyhole className="size-4" />關班對帳</Button>
+                <div className="rounded-full border border-white/15 px-3 py-2 text-[10px] text-[#EAF4FA]">退款合計 {formatMoney(current.refundsTotal)}</div>
               </div>
             </div>
           </div>
@@ -206,13 +206,13 @@ export default function Shifts() {
                 { label: "現金退款", value: -current.cashRefunds, icon: ReceiptText },
                 { label: "預估抽屜現金", value: current.expectedCash, icon: WalletCards },
               ].map((item, index) => (
-                <div key={item.label} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5", index === 3 ? "bg-[#EAF2EB]" : "bg-[#FBF7F0]")}>
-                  <item.icon className={cn("size-4", index === 3 ? "text-[#214E3B]" : "text-[#8A8073]")} />
-                  <span className="flex-1 text-[11px] text-[#7B7164]">{item.label}</span>
-                  <span className="font-display text-xs font-semibold tabular-nums text-[#3B4A43]">{formatMoney(item.value)}</span>
+                <div key={item.label} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5", index === 3 ? "bg-[#EAF4FA]" : "bg-[#FBF8F2]")}>
+                  <item.icon className={cn("size-4", index === 3 ? "text-[#5FA0BE]" : "text-[#8B7765]")} />
+                  <span className="flex-1 text-[11px] text-[#7A6A5A]">{item.label}</span>
+                  <span className="font-display text-xs font-semibold tabular-nums text-[#5C4A3A]">{formatMoney(item.value)}</span>
                 </div>
               ))}
-              <p className="text-[10px] leading-5 text-[#A79C8D]">現金退款會從本班現金中扣除；信用卡與 LINE Pay 退款不影響抽屜現金。</p>
+              <p className="text-[10px] leading-5 text-[#B0A090]">現金退款會從本班現金中扣除；信用卡與 LINE Pay 退款不影響抽屜現金。</p>
             </div>
           </SectionCard>
         </div>
@@ -220,9 +220,9 @@ export default function Shifts() {
         <SectionCard>
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
             <div className="grid size-14 place-items-center rounded-2xl bg-[#FBF1DD] text-[#986A1E]"><WalletCards className="size-6" /></div>
-            <h2 className="mt-4 font-serif text-2xl font-bold text-[#2B3D34]">抽屜正在等你打開</h2>
-            <p className="mt-2 max-w-md text-xs leading-6 text-[#8A8073]">開班後才能開始收銀。輸入抽屜裡的零用金，系統就會開始記錄今天的現金流。</p>
-            <Button className="mt-5 rounded-full bg-[#214E3B] px-6" onClick={() => setOpenDialog(true)}><PlayCircle className="size-4" />開始新班次</Button>
+            <h2 className="mt-4 font-serif text-2xl font-bold text-[#5C4A3A]">抽屜正在等你打開</h2>
+            <p className="mt-2 max-w-md text-xs leading-6 text-[#8B7765]">開班後才能開始收銀。輸入抽屜裡的零用金，系統就會開始記錄今天的現金流。</p>
+            <Button className="mt-5 rounded-full bg-[#5FA0BE] px-6" onClick={() => setOpenDialog(true)}><PlayCircle className="size-4" />開始新班次</Button>
           </div>
         </SectionCard>
       )}
@@ -234,7 +234,7 @@ export default function Shifts() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
-                <tr className="border-b border-[#F0E9DE] text-left text-[10px] uppercase tracking-wide text-[#A79C8D]">
+                <tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]">
                   <th className="px-5 py-3 font-medium">班次</th>
                   <th className="px-3 py-3 font-medium">店員</th>
                   <th className="px-3 py-3 text-right font-medium">營業額</th>
@@ -246,12 +246,12 @@ export default function Shifts() {
               </thead>
               <tbody>
                 {history.map(shift => (
-                  <tr key={shift.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF7F0]/60">
-                    <td className="px-5 py-3"><div className="text-[11px] font-medium text-[#3B4A43]">{formatDate(shift.openedAt)}</div><div className="mt-0.5 text-[9px] text-[#A79C8D]">{formatTime(shift.openedAt)} – {shift.closedAt ? formatTime(shift.closedAt) : "進行中"}</div></td>
-                    <td className="px-3 py-3 text-[11px] text-[#7B7164]">{shift.staffName}</td>
+                  <tr key={shift.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
+                    <td className="px-5 py-3"><div className="text-[11px] font-medium text-[#5C4A3A]">{formatDate(shift.openedAt)}</div><div className="mt-0.5 text-[9px] text-[#B0A090]">{formatTime(shift.openedAt)} – {shift.closedAt ? formatTime(shift.closedAt) : "進行中"}</div></td>
+                    <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{shift.staffName}</td>
                     <td className="px-3 py-3 text-right font-display text-[11px] font-semibold tabular-nums">{formatMoney(shift.totalSales)}</td>
-                    <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#7B7164]">{formatMoney(shift.cashSales)}</td>
-                    <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#7B7164]">{formatMoney(shift.expectedCash)} / {formatMoney(shift.actualCash)}</td>
+                    <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#7A6A5A]">{formatMoney(shift.cashSales)}</td>
+                    <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#7A6A5A]">{formatMoney(shift.expectedCash)} / {formatMoney(shift.actualCash)}</td>
                     <td className={cn("px-3 py-3 text-right font-display text-[11px] font-semibold tabular-nums", (shift.difference ?? 0) === 0 ? "text-[#2C6044]" : "text-[#B65749]")}>{(shift.difference ?? 0) > 0 ? "+" : ""}{formatMoney(shift.difference)}</td>
                     <td className="px-5 py-3 text-right"><StatusBadge status={shift.status} /></td>
                   </tr>
