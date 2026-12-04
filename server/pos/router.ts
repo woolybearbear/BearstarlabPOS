@@ -11,6 +11,7 @@ const productInput = z.object({
   sku: z.string().trim().min(1, "請輸入 SKU").max(64),
   barcode: z.string().trim().max(64).optional().nullable(),
   categoryId: z.number().int().positive().optional().nullable(),
+  salesType: z.enum(["supply", "live_animal"]).default("supply"),
   price: z.number().int().min(0),
   cost: z.number().int().min(0),
   stock: z.number().int().min(0),
@@ -154,6 +155,7 @@ export const posRouter = router({
       .input(z.object({
         name: z.string().trim().min(1, "請輸入商品名稱").max(160),
         categoryId: z.number().int().positive().optional().nullable(),
+        salesType: z.enum(["supply", "live_animal"]).default("supply"),
         safetyStock: z.number().int().min(0),
         unit: z.string().trim().min(1).max(16),
         description: z.string().trim().max(2000).optional().nullable(),

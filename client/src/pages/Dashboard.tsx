@@ -112,6 +112,17 @@ export default function Dashboard() {
         <MetricCard label="待補貨商品" value={`${data?.lowStockCount ?? 0} 項`} hint={`另有 ${data?.pendingPurchaseCount ?? 0} 張採購單待收`} icon={AlertTriangle} tone={Number(data?.lowStockCount) > 0 ? "rose" : "green"} />
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4">
+          <div className="text-[10px] font-medium text-[#8B7765]">今日一般用品淨銷售</div>
+          <div className="mt-1 font-display text-xl font-bold tabular-nums text-[#5FA0BE]">{formatMoney(metrics?.supplyRevenue)}</div>
+        </div>
+        <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4">
+          <div className="text-[10px] font-medium text-[#8B7765]">今日活體金絲熊淨銷售</div>
+          <div className="mt-1 font-display text-xl font-bold tabular-nums text-[#B65749]">{formatMoney(metrics?.liveAnimalRevenue)}</div>
+        </div>
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-[1.55fr_0.85fr]">
         <SectionCard
           title="近七日營收"

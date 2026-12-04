@@ -19,6 +19,7 @@ type ProductDraft = {
   sku: string;
   barcode: string;
   categoryId: number | null;
+  salesType: "supply" | "live_animal";
   price: number;
   cost: number;
   stock: number;
@@ -34,6 +35,7 @@ const emptyDraft: ProductDraft = {
   sku: "",
   barcode: "",
   categoryId: null,
+  salesType: "supply",
   price: 0,
   cost: 0,
   stock: 0,
@@ -82,6 +84,7 @@ function ProductDialog({
             sku: product.sku,
             barcode: product.barcode ?? "",
             categoryId: product.categoryId,
+            salesType: product.salesType,
             price: product.price,
             cost: product.cost,
             stock: product.stock,
@@ -138,6 +141,7 @@ function ProductDialog({
       createVariantsMutation.mutate({
         name: draft.name,
         categoryId: draft.categoryId,
+        salesType: draft.salesType,
         safetyStock: draft.safetyStock,
         unit: draft.unit,
         description: draft.description,
@@ -155,6 +159,7 @@ function ProductDialog({
         sku: draft.sku,
         barcode: draft.barcode || null,
         categoryId: draft.categoryId,
+        salesType: draft.salesType,
         price: draft.price,
         cost: draft.cost,
         safetyStock: draft.safetyStock,
@@ -221,6 +226,14 @@ function ProductDialog({
                 <option value="">未分類</option>
                 {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
+            </div>
+            <div>
+              <Label>銷售類型</Label>
+              <select value={draft.salesType} onChange={event => setDraft({ ...draft, salesType: event.target.value as ProductDraft["salesType"] })} className="mt-1.5 flex h-10 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus:border-[#5FA0BE]">
+                <option value="supply">一般用品</option>
+                <option value="live_animal">活體金絲熊</option>
+              </select>
+              <p className="mt-1 text-[10px] text-[#B0A090]">報表會分開計算，結帳付款仍會合併為一筆應付總額。</p>
             </div>
             <div>
               <Label>單位</Label>
@@ -450,6 +463,7 @@ export default function Products() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="max-w-[260px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}{product.variantName ? ` · ${product.variantName}` : ""}</span>
+                            {product.salesType === "live_animal" && <span className="rounded-full bg-[#F8E5DF] px-1.5 py-0.5 text-[8px] font-medium text-[#B65749]">活體</span>}
                             {!product.active && <span className="rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[8px] text-[#8B7765]">已下架</span>}
                           </div>
                           <div

@@ -265,6 +265,7 @@ export async function createProduct(input: typeof products.$inferInsert) {
 export async function createProductVariants(input: {
   name: string;
   categoryId?: number | null;
+  salesType?: "supply" | "live_animal";
   safetyStock: number;
   unit: string;
   description?: string | null;
@@ -281,6 +282,7 @@ export async function createProductVariants(input: {
           name: input.name,
           variantGroupId: groupId,
           variantName: variant.variantName,
+          salesType: input.salesType ?? "supply",
           sku: variant.sku,
           barcode: variant.barcode || null,
           categoryId: input.categoryId ?? null,
@@ -965,6 +967,7 @@ export async function createSale(input: {
       await tx.insert(saleItems).values({
         saleId,
         productId: line.product.id,
+        salesType: line.product.salesType,
         productName: line.product.variantName ? `${line.product.name} · ${line.product.variantName}` : line.product.name,
         sku: line.product.sku,
         quantity: line.quantity,
@@ -1137,6 +1140,22 @@ export async function createReturn(input: {
 /* Dashboard and reports                                                      */
 /* -------------------------------------------------------------------------- */
 
+function splitSaleRevenue(
+  sale: { discountAmount: number; pointsDiscount: number },
+  lines: { salesType: "supply" | "live_animal"; lineTotal: number; discountAmount: number }[]
+) {
+  const supplyGross = lines.filter(line => line.salesType === "supply").reduce((sum, line) => sum + line.lineTotal, 0);
+  const liveGross = lines.filter(line => line.salesType === "live_animal").reduce((sum, line) => sum + line.lineTotal, 0);
+  const itemDiscounts = lines.reduce((sum, line) => sum + line.discountAmount, 0);
+  const sharedDiscount = Math.max(0, sale.discountAmount - itemDiscounts + sale.pointsDiscount);
+  const beforeSharedDiscount = supplyGross + liveGross;
+  const liveDiscount = beforeSharedDiscount > 0 ? Math.round((sharedDiscount * liveGross) / beforeSharedDiscount) : 0;
+  return {
+    supply: supplyGross - (sharedDiscount - liveDiscount),
+    liveAnimal: liveGross - liveDiscount,
+  };
+}
+
 export async function getDashboard() {
   const db = await dbOrThrow();
   const today = taipeiDateString();
@@ -1150,7 +1169,7 @@ export async function getDashboard() {
     .where(and(gte(sales.createdAt, from), lte(sales.createdAt, to), sql`${sales.status} <> 'void'`))
     .orderBy(desc(sales.createdAt));
   const todayReturns = await db
-    .select({ total: saleReturns.total })
+    .select({ id: saleReturns.id, total: saleReturns.total })
     .from(saleReturns)
     .where(and(gte(saleReturns.createdAt, from), lte(saleReturns.createdAt, to)));
   const gross = todaySales.reduce((sum, row) => sum + row.sale.total, 0);
@@ -1188,10 +1207,27 @@ export async function getDashboard() {
 
   const todayItems = todaySales.length
     ? await db
-        .select({ productId: saleItems.productId, productName: saleItems.productName, quantity: saleItems.quantity, lineTotal: saleItems.lineTotal })
+        .select({ saleId: saleItems.saleId, salesType: saleItems.salesType, productId: saleItems.productId, productName: saleItems.productName, quantity: saleItems.quantity, lineTotal: saleItems.lineTotal, discountAmount: saleItems.discountAmount })
         .from(saleItems)
         .where(inArray(saleItems.saleId, todaySales.map(row => row.sale.id)))
     : [];
+  const todayReturnItems = todayReturns.length
+    ? await db
+        .select({ salesType: saleItems.salesType, total: saleReturnItems.total })
+        .from(saleReturnItems)
+        .innerJoin(saleItems, eq(saleReturnItems.saleItemId, saleItems.id))
+        .where(inArray(saleReturnItems.returnId, todayReturns.map(row => row.id)))
+    : [];
+  const revenueByType = { supply: 0, liveAnimal: 0 };
+  for (const row of todaySales) {
+    const split = splitSaleRevenue(row.sale, todayItems.filter(item => item.saleId === row.sale.id));
+    revenueByType.supply += split.supply;
+    revenueByType.liveAnimal += split.liveAnimal;
+  }
+  for (const item of todayReturnItems) {
+    if (item.salesType === "live_animal") revenueByType.liveAnimal -= item.total;
+    else revenueByType.supply -= item.total;
+  }
   const productMap = new Map<number, { productId: number; name: string; quantity: number; revenue: number }>();
   for (const item of todayItems) {
     if (!item.productId) continue;
@@ -1213,6 +1249,8 @@ export async function getDashboard() {
     storeName: settings.storeName,
     metrics: {
       revenue,
+      supplyRevenue: revenueByType.supply,
+      liveAnimalRevenue: revenueByType.liveAnimal,
       gross,
       refunds,
       orders,
@@ -1263,7 +1301,7 @@ export async function getReports(start: string, end: string) {
   const returnIds = returnRows.map(row => row.ret.id);
   const returnItems = returnIds.length
     ? await db
-        .select({ ret: saleReturnItems, cost: saleItems.unitCost, categoryId: products.categoryId })
+        .select({ ret: saleReturnItems, cost: saleItems.unitCost, salesType: saleItems.salesType, categoryId: products.categoryId })
         .from(saleReturnItems)
         .leftJoin(saleItems, eq(saleReturnItems.saleItemId, saleItems.id))
         .leftJoin(products, eq(saleReturnItems.productId, products.id))
@@ -1281,6 +1319,19 @@ export async function getReports(start: string, end: string) {
   const netCost = Math.max(0, cost - returnCost);
   const orders = saleRows.length;
   const paymentFees = saleRows.reduce((sum, row) => sum + row.sale.paymentFee, 0);
+  const saleTypeRevenueBySale = new Map<number, { supply: number; liveAnimal: number }>();
+  for (const row of saleRows) {
+    saleTypeRevenueBySale.set(row.sale.id, splitSaleRevenue(row.sale, items.filter(item => item.saleId === row.sale.id)));
+  }
+  const saleTypeRevenue = { supply: 0, liveAnimal: 0 };
+  for (const value of saleTypeRevenueBySale.values()) {
+    saleTypeRevenue.supply += value.supply;
+    saleTypeRevenue.liveAnimal += value.liveAnimal;
+  }
+  for (const item of returnItems) {
+    if (item.salesType === "live_animal") saleTypeRevenue.liveAnimal -= item.ret.total;
+    else saleTypeRevenue.supply -= item.ret.total;
+  }
 
   const dailyMap = new Map<string, number>();
   for (const row of saleRows) {
@@ -1346,6 +1397,8 @@ export async function getReports(start: string, end: string) {
       discounts,
       cost: netCost,
       paymentFees,
+      supplyRevenue: saleTypeRevenue.supply,
+      liveAnimalRevenue: saleTypeRevenue.liveAnimal,
       grossProfit: revenue - netCost,
       grossMargin: revenue > 0 ? Math.round(((revenue - netCost) / revenue) * 100) : 0,
       orders,
@@ -1369,6 +1422,8 @@ export async function getReports(start: string, end: string) {
       customerName: row.customerName,
       staffName: row.staffName ?? "店員",
       refundTotal: returnRows.filter(item => item.ret.saleId === row.sale.id).reduce((sum, item) => sum + item.ret.total, 0),
+      supplyAmount: saleTypeRevenueBySale.get(row.sale.id)?.supply ?? 0,
+      liveAnimalAmount: saleTypeRevenueBySale.get(row.sale.id)?.liveAnimal ?? 0,
     })),
   };
 }

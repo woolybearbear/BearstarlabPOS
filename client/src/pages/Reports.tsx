@@ -34,7 +34,7 @@ async function exportReport(data: ReportData) {
     await downloadXlsx(
       `熊星研所_銷售報表_${data.range.start}_${data.range.end}.xlsx`,
       "銷售明細",
-      ["單號", "日期", "時間", "會員", "店員", "付款方式", "營收", "付款手續費", "折扣", "點數折抵", "稅額", "成本", "退貨", "毛利", "狀態"],
+      ["單號", "日期", "時間", "會員", "店員", "付款方式", "用品淨營收", "活體金絲熊淨營收", "訂單總額", "付款手續費", "折扣", "點數折抵", "稅額", "成本", "退貨", "毛利", "狀態"],
       data.sales.map(sale => [
         sale.saleNo,
         formatDate(sale.createdAt),
@@ -42,6 +42,8 @@ async function exportReport(data: ReportData) {
         sale.customerName || "散客",
         sale.staffName,
         paymentLabels[sale.paymentMethod] ?? sale.paymentMethod,
+        sale.supplyAmount,
+        sale.liveAnimalAmount,
         sale.total,
         sale.paymentFee,
         sale.discountAmount,
@@ -140,6 +142,11 @@ export default function Reports() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {stats.map(item => <MetricCard key={item.label} {...item} />)}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="text-[10px] font-medium text-[#8B7765]">一般用品淨營收</div><div className="mt-1 font-display text-xl font-bold tabular-nums text-[#5FA0BE]">{formatMoney(metrics?.supplyRevenue)}</div></div>
+            <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="text-[10px] font-medium text-[#8B7765]">活體金絲熊淨營收</div><div className="mt-1 font-display text-xl font-bold tabular-nums text-[#B65749]">{formatMoney(metrics?.liveAnimalRevenue)}</div></div>
           </div>
 
           <div className="grid gap-4 xl:grid-cols-[1.6fr_0.8fr]">
@@ -244,14 +251,16 @@ export default function Reports() {
           >
             {data?.sales.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] text-sm">
-                  <thead><tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]"><th className="px-5 py-3 font-medium">單號／日期</th><th className="px-3 py-3 font-medium">會員</th><th className="px-3 py-3 font-medium">付款</th><th className="px-3 py-3 text-right font-medium">營收</th><th className="px-3 py-3 text-right font-medium">手續費</th><th className="px-3 py-3 text-right font-medium">退貨</th><th className="px-3 py-3 text-right font-medium">毛利</th><th className="px-5 py-3 text-right font-medium">狀態</th></tr></thead>
+                <table className="w-full min-w-[1040px] text-sm">
+                  <thead><tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]"><th className="px-5 py-3 font-medium">單號／日期</th><th className="px-3 py-3 font-medium">會員</th><th className="px-3 py-3 font-medium">付款</th><th className="px-3 py-3 text-right font-medium">用品淨營收</th><th className="px-3 py-3 text-right font-medium">活體淨營收</th><th className="px-3 py-3 text-right font-medium">總額</th><th className="px-3 py-3 text-right font-medium">手續費</th><th className="px-3 py-3 text-right font-medium">退貨</th><th className="px-3 py-3 text-right font-medium">毛利</th><th className="px-5 py-3 text-right font-medium">狀態</th></tr></thead>
                   <tbody>
                     {data.sales.map(sale => (
                       <tr key={sale.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
                         <td className="px-5 py-3"><div className="font-display text-[11px] font-medium text-[#5C4A3A]">{sale.saleNo}</div><div className="mt-0.5 text-[9px] text-[#B0A090]">{formatDateTime(sale.createdAt)}</div></td>
                         <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{sale.customerName || "散客"}</td>
                         <td className="px-3 py-3 text-[10px] text-[#7A6A5A]">{paymentLabels[sale.paymentMethod]}</td>
+                        <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums">{formatMoney(sale.supplyAmount)}</td>
+                        <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#B65749]">{formatMoney(sale.liveAnimalAmount)}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] font-semibold tabular-nums">{formatMoney(sale.total)}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#8B7765]">{sale.paymentFee ? formatMoney(sale.paymentFee) : "—"}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#B65749]">{sale.refundTotal > 0 ? `-${formatMoney(sale.refundTotal)}` : "—"}</td>
