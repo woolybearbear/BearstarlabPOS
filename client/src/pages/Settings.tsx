@@ -22,6 +22,7 @@ type SettingsDraft = {
   taxRate: number;
   pointsRate: number;
   pointsValue: number;
+  linePayFeeRateBps: number;
   lowStockThreshold: number;
   allowNegativeStock: boolean;
 };
@@ -35,6 +36,7 @@ const defaultDraft: SettingsDraft = {
   taxRate: 5,
   pointsRate: 100,
   pointsValue: 1,
+  linePayFeeRateBps: 231,
   lowStockThreshold: 5,
   allowNegativeStock: false,
 };
@@ -148,6 +150,7 @@ export default function Settings() {
       taxRate: settings.taxRate,
       pointsRate: settings.pointsRate,
       pointsValue: settings.pointsValue,
+      linePayFeeRateBps: settings.linePayFeeRateBps,
       lowStockThreshold: settings.lowStockThreshold,
       allowNegativeStock: settings.allowNegativeStock,
     });
@@ -258,6 +261,16 @@ export default function Settings() {
                 <div><Label>1 點可折抵多少元</Label><Input type="number" min={1} value={draft.pointsValue || ""} onChange={event => setDraft({ ...draft, pointsValue: Number(event.target.value) || 1 })} className="mt-1.5 font-display" /></div>
               </div>
               <div className="rounded-2xl bg-[#FBF1DD] p-4 text-[11px] leading-5 text-[#8C641F]"><Coins className="mb-2 size-4" />目前規則：消費 {formatMoney(draft.pointsRate)} 累積 1 點，1 點折抵 {formatMoney(draft.pointsValue)}。點數折抵上限為訂單折扣後金額。</div>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="付款與手續費" description="LINE Pay 手續費由店家負擔並記錄，不會加到顧客應付金額。">
+            <div className="space-y-4 px-5 pb-5 pt-4 sm:px-6">
+              <div>
+                <Label>LINE Pay 手續費率（%）</Label>
+                <Input type="number" min={0} max={10} step={0.01} value={(draft.linePayFeeRateBps / 100).toFixed(2)} onChange={event => setDraft({ ...draft, linePayFeeRateBps: Math.round((Number(event.target.value) || 0) * 100) })} className="mt-1.5 font-display" />
+                <p className="mt-1 text-[10px] text-[#B0A090]">目前依 2.31% 預設；每筆交易會保存當下費率與估算手續費。</p>
+              </div>
             </div>
           </SectionCard>
 

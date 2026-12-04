@@ -122,19 +122,37 @@ export function initials(name: string | null | undefined): string {
   return (name || "熊").slice(0, 2);
 }
 
-export function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
-  const escape = (value: string | number | null | undefined) => {
-    const text = String(value ?? "");
-    return `"${text.replaceAll('"', '""')}"`;
-  };
-  const csv = `\uFEFF${[headers, ...rows].map(row => row.map(escape).join(",")).join("\n")}`;
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+export async function downloadXlsx(
+  filename: string,
+  sheetName: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][],
+) {
+  const XLSX = await import("xlsx");
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const ref = worksheet["!ref"];
+  if (ref) worksheet["!autofilter"] = { ref };
+  worksheet["!cols"] = headers.map((header, columnIndex) => {
+    const values = [header, ...rows.map(row => row[columnIndex])];
+    const width = values.reduce<number>((widest, value) => {
+      const current = Array.from(String(value ?? "")).reduce(
+        (total, character) => total + (character.charCodeAt(0) > 255 ? 2 : 1),
+        0,
+      );
+      return Math.max(widest, current);
+    }, 0);
+    return { wch: Math.min(36, Math.max(12, width + 2)) };
+  });
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.slice(0, 31));
+  const output = XLSX.write(workbook, { bookType: "xlsx", type: "array", compression: true });
+  const blob = new Blob([output], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename;
+  link.download = `${filename.replace(/\.xlsx$/i, "")}.xlsx`;
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

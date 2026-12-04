@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, CalendarDays, Coins, Download, Percent, ReceiptText, RotateCcw, TrendingUp } from "lucide-react";
+import { toast } from "sonner";
 import { EmptyState, MetricCard, PageHeader, SectionCard, StatusBadge } from "@/components/pos/Shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
 import type { ReportData } from "@/lib/api-types";
-import { downloadCsv, formatDate, formatDateTime, formatMoney, formatNumber, monthStartInput, paymentLabels, shiftDateInput, taipeiDateInput } from "@/lib/pos-utils";
+import { downloadXlsx, formatDate, formatDateTime, formatMoney, formatNumber, monthStartInput, paymentLabels, shiftDateInput, taipeiDateInput } from "@/lib/pos-utils";
 import { cn } from "@/lib/utils";
 
 const paymentColors: Record<string, string> = {
@@ -28,27 +29,33 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
   );
 }
 
-function exportReport(data: ReportData) {
-  downloadCsv(
-    `熊星研所_銷售報表_${data.range.start}_${data.range.end}.csv`,
-    ["單號", "日期", "時間", "會員", "店員", "付款方式", "營收", "折扣", "點數折抵", "稅額", "成本", "退貨", "毛利", "狀態"],
-    data.sales.map(sale => [
-      sale.saleNo,
-      formatDate(sale.createdAt),
-      new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(sale.createdAt)),
-      sale.customerName || "散客",
-      sale.staffName,
-      paymentLabels[sale.paymentMethod] ?? sale.paymentMethod,
-      sale.total,
-      sale.discountAmount,
-      sale.pointsDiscount,
-      sale.taxAmount,
-      sale.costTotal,
-      sale.refundTotal,
-      sale.total - sale.refundTotal - sale.costTotal,
-      sale.status,
-    ])
-  );
+async function exportReport(data: ReportData) {
+  try {
+    await downloadXlsx(
+      `熊星研所_銷售報表_${data.range.start}_${data.range.end}.xlsx`,
+      "銷售明細",
+      ["單號", "日期", "時間", "會員", "店員", "付款方式", "營收", "付款手續費", "折扣", "點數折抵", "稅額", "成本", "退貨", "毛利", "狀態"],
+      data.sales.map(sale => [
+        sale.saleNo,
+        formatDate(sale.createdAt),
+        new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(sale.createdAt)),
+        sale.customerName || "散客",
+        sale.staffName,
+        paymentLabels[sale.paymentMethod] ?? sale.paymentMethod,
+        sale.total,
+        sale.paymentFee,
+        sale.discountAmount,
+        sale.pointsDiscount,
+        sale.taxAmount,
+        sale.costTotal,
+        sale.refundTotal,
+        sale.total - sale.refundTotal - sale.costTotal,
+        sale.status,
+      ])
+    );
+  } catch {
+    toast.error("Excel 檔案匯出失敗，請稍後再試");
+  }
 }
 
 export default function Reports() {
@@ -95,9 +102,9 @@ export default function Reports() {
         title="從數字裡，看見門市的呼吸"
         description="哪一天人最多、哪一類商品最受歡迎、哪一種付款方式正在長大。報表不是考試，是下一次決定的起點。"
         actions={
-          <Button className="rounded-full bg-[#5FA0BE]" disabled={!data?.sales.length} onClick={() => data && exportReport(data)}>
+          <Button className="rounded-full bg-[#5FA0BE]" disabled={!data?.sales.length} onClick={() => data && void exportReport(data)}>
             <Download className="size-4" />
-            匯出 CSV
+            匯出 Excel
           </Button>
         }
       />
@@ -233,12 +240,12 @@ export default function Reports() {
           <SectionCard
             title="交易明細"
             description={`${formatNumber(data?.sales.length)} 筆交易，匯出後可交給會計或做進一步分析。`}
-            action={<Button size="sm" variant="outline" className="rounded-full border-[#E8DDD0] text-[10px]" onClick={() => data && exportReport(data)}><Download className="size-3.5" />匯出</Button>}
+            action={<Button size="sm" variant="outline" className="rounded-full border-[#E8DDD0] text-[10px]" onClick={() => data && void exportReport(data)}><Download className="size-3.5" />匯出 Excel</Button>}
           >
             {data?.sales.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] text-sm">
-                  <thead><tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]"><th className="px-5 py-3 font-medium">單號／日期</th><th className="px-3 py-3 font-medium">會員</th><th className="px-3 py-3 font-medium">付款</th><th className="px-3 py-3 text-right font-medium">營收</th><th className="px-3 py-3 text-right font-medium">退貨</th><th className="px-3 py-3 text-right font-medium">毛利</th><th className="px-5 py-3 text-right font-medium">狀態</th></tr></thead>
+                <table className="w-full min-w-[880px] text-sm">
+                  <thead><tr className="border-b border-[#F5EFE6] text-left text-[10px] uppercase tracking-wide text-[#B0A090]"><th className="px-5 py-3 font-medium">單號／日期</th><th className="px-3 py-3 font-medium">會員</th><th className="px-3 py-3 font-medium">付款</th><th className="px-3 py-3 text-right font-medium">營收</th><th className="px-3 py-3 text-right font-medium">手續費</th><th className="px-3 py-3 text-right font-medium">退貨</th><th className="px-3 py-3 text-right font-medium">毛利</th><th className="px-5 py-3 text-right font-medium">狀態</th></tr></thead>
                   <tbody>
                     {data.sales.map(sale => (
                       <tr key={sale.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
@@ -246,6 +253,7 @@ export default function Reports() {
                         <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{sale.customerName || "散客"}</td>
                         <td className="px-3 py-3 text-[10px] text-[#7A6A5A]">{paymentLabels[sale.paymentMethod]}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] font-semibold tabular-nums">{formatMoney(sale.total)}</td>
+                        <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#8B7765]">{sale.paymentFee ? formatMoney(sale.paymentFee) : "—"}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#B65749]">{sale.refundTotal > 0 ? `-${formatMoney(sale.refundTotal)}` : "—"}</td>
                         <td className="px-3 py-3 text-right font-display text-[11px] tabular-nums text-[#2C6044]">{formatMoney(sale.total - sale.refundTotal - sale.costTotal)}</td>
                         <td className="px-5 py-3 text-right"><StatusBadge status={sale.status} /></td>
@@ -259,7 +267,8 @@ export default function Reports() {
             )}
           </SectionCard>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><ReceiptText className="size-3.5" />付款手續費合計</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#5FA0BE]">{formatMoney(metrics?.paymentFees)}</div></div>
             <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><Percent className="size-3.5" />平均毛利率</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#5FA0BE]">{metrics?.grossMargin ?? 0}%</div></div>
             <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><BarChart3 className="size-3.5" />稅額合計</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#5FA0BE]">{formatMoney(metrics?.tax)}</div></div>
             <div className="rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] p-4"><div className="flex items-center gap-2 text-[10px] text-[#8B7765]"><RotateCcw className="size-3.5" />退貨筆數</div><div className="mt-2 font-display text-2xl font-bold tabular-nums text-[#B65749]">{data?.returns.length ?? 0}</div></div>

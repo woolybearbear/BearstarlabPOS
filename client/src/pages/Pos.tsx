@@ -5,17 +5,15 @@ import {
   Barcode,
   Check,
   ChevronRight,
-  CreditCard,
+  ChevronUp,
   Landmark,
   Minus,
   PauseCircle,
-  Plus,
   ReceiptText,
   Search,
   ShoppingBasket,
   Smartphone,
   Trash2,
-  UserPlus,
   UserRound,
   X,
 } from "lucide-react";
@@ -31,6 +29,17 @@ import { trpc } from "@/lib/trpc";
 import type { CustomerRow, ProductRow, SettingsRow, StaffRow } from "@/lib/api-types";
 import { customerTier, formatMoney, formatTime, paymentLabels } from "@/lib/pos-utils";
 
+type CatalogItem = {
+  id: string;
+  product: ProductRow;
+  variants: ProductRow[];
+  hasVariants: boolean;
+  stock: number;
+  safetyStock: number;
+  minPrice: number;
+  maxPrice: number;
+};
+
 type CartLine = {
   productId: number;
   name: string;
@@ -40,7 +49,6 @@ type CartLine = {
   quantity: number;
   stock: number;
   unit: string;
-  emoji: string;
   discountAmount: number;
 };
 
@@ -53,7 +61,7 @@ type HeldOrder = {
   label: string;
 };
 
-type PaymentMethod = "cash" | "card" | "linepay" | "transfer";
+type PaymentMethod = "cash" | "linepay" | "transfer";
 
 type Totals = {
   subtotal: number;
@@ -79,7 +87,6 @@ function readHeldOrders(): HeldOrder[] {
 
 function paymentIcon(method: PaymentMethod) {
   if (method === "cash") return Banknote;
-  if (method === "card") return CreditCard;
   if (method === "linepay") return Smartphone;
   return Landmark;
 }
@@ -196,7 +203,7 @@ function CartPanel({
           ) : (
             <button onClick={onChangeCustomer} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#E8DDD0] px-3 py-3 text-left transition-colors hover:bg-[#FBF8F2]">
               <div className="grid size-9 place-items-center rounded-full bg-[#EAF4FA] text-[#5FA0BE]">
-                <UserPlus className="size-4" />
+                <UserRound className="size-4" />
               </div>
               <div className="flex-1">
                 <div className="text-xs font-semibold text-[#5C4A3A]">加入會員</div>
@@ -212,7 +219,6 @@ function CartPanel({
             {cart.map(line => (
               <div key={line.productId} className="py-3">
                 <div className="flex gap-3">
-                  <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#EAF4FA] text-lg">{line.emoji}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
@@ -230,7 +236,7 @@ function CartPanel({
                         </button>
                         <span className="w-6 text-center font-display text-[11px] font-bold tabular-nums">{line.quantity}</span>
                         <button onClick={() => onQuantity(line.productId, 1)} className="grid size-7 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <Plus className="size-3" />
+                          <ChevronUp className="size-3" />
                         </button>
                       </div>
                       <button
@@ -327,8 +333,8 @@ function CartPanel({
           <span className="font-display text-[28px] font-extrabold tracking-[-0.05em] tabular-nums text-[#5FA0BE]">{formatMoney(totals.total)}</span>
         </div>
 
-        <div className="mt-3 grid grid-cols-4 gap-1.5">
-          {(["cash", "card", "linepay", "transfer"] as PaymentMethod[]).map(method => {
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {(["cash", "linepay", "transfer"] as PaymentMethod[]).map(method => {
             const Icon = paymentIcon(method);
             return (
               <button
@@ -349,6 +355,12 @@ function CartPanel({
             );
           })}
         </div>
+
+        {paymentMethod === "linepay" && (
+          <p className="mt-2 text-[10px] text-[#8B7765]">
+            店家手續費 {(settings?.linePayFeeRateBps ?? 231) / 100}%（由店家負擔，不加到顧客應付金額）
+          </p>
+        )}
 
         {paymentMethod === "cash" && (
           <div className="mt-3 rounded-xl bg-[#FBF8F2] p-3">
@@ -436,6 +448,7 @@ export default function Pos() {
   const [discountDraft, setDiscountDraft] = useState(0);
   const [lastSale, setLastSale] = useState<(ReceiptSale & { staffName?: string | null }) | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [selectedVariantGroup, setSelectedVariantGroup] = useState<CatalogItem | null>(null);
   const [heldOpen, setHeldOpen] = useState(false);
   const [heldOrders, setHeldOrders] = useState<HeldOrder[]>(() => readHeldOrders());
 
@@ -471,11 +484,39 @@ export default function Pos() {
       const termMatch =
         !term ||
         product.name.toLowerCase().includes(term) ||
+        (product.variantName ?? "").toLowerCase().includes(term) ||
         product.sku.toLowerCase().includes(term) ||
         (product.barcode ?? "").toLowerCase().includes(term);
       return categoryMatch && termMatch;
     });
   }, [products, search, categoryId]);
+
+  const catalogItems = useMemo<CatalogItem[]>(() => {
+    const matchingGroupIds = new Set(filteredProducts.map(product => product.variantGroupId ?? `product-${product.id}`));
+    const groupProducts = (products ?? []).filter(product => {
+      const groupId = product.variantGroupId ?? `product-${product.id}`;
+      return matchingGroupIds.has(groupId) && (!categoryId || product.categoryId === categoryId);
+    });
+    const groups = new Map<string, ProductRow[]>();
+    for (const product of groupProducts) {
+      const key = product.variantGroupId ?? `product-${product.id}`;
+      groups.set(key, [...(groups.get(key) ?? []), product]);
+    }
+    return [...groups.entries()].map(([id, variants]) => {
+      const product = variants[0];
+      const prices = variants.map(variant => variant.price);
+      return {
+        id,
+        product,
+        variants,
+        hasVariants: Boolean(product.variantGroupId),
+        stock: variants.reduce((sum, variant) => sum + variant.stock, 0),
+        safetyStock: variants.reduce((sum, variant) => sum + variant.safetyStock, 0),
+        minPrice: Math.min(...prices),
+        maxPrice: Math.max(...prices),
+      };
+    });
+  }, [products, filteredProducts, categoryId]);
 
   const subtotal = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
   const itemDiscount = cart.reduce((sum, line) => sum + line.discountAmount, 0);
@@ -497,19 +538,20 @@ export default function Pos() {
   };
 
   function addProduct(product: ProductRow) {
+    const displayName = product.variantName ? `${product.name} · ${product.variantName}` : product.name;
     if (!product.active) {
       toast.error("這項商品目前未上架");
       return;
     }
     if (product.stock <= 0) {
-      toast.error(`「${product.name}」目前缺貨`);
+      toast.error(`「${displayName}」目前缺貨`);
       return;
     }
     setCart(current => {
       const existing = current.find(line => line.productId === product.id);
       if (existing) {
         if (existing.quantity >= product.stock) {
-          toast.error(`「${product.name}」只剩 ${product.stock} ${product.unit}`);
+          toast.error(`「${displayName}」只剩 ${product.stock} ${product.unit}`);
           return current;
         }
         return current.map(line => (line.productId === product.id ? { ...line, quantity: line.quantity + 1 } : line));
@@ -518,19 +560,18 @@ export default function Pos() {
         ...current,
         {
           productId: product.id,
-          name: product.name,
+          name: displayName,
           sku: product.sku,
           price: product.price,
           cost: product.cost,
           quantity: 1,
           stock: product.stock,
           unit: product.unit,
-          emoji: product.emoji,
           discountAmount: 0,
         },
       ];
     });
-    toast.success(`已加入「${product.name}」`, { duration: 1200 });
+    toast.success(`已加入「${displayName}」`, { duration: 1200 });
   }
 
   function handleBarcode() {
@@ -783,31 +824,29 @@ export default function Pos() {
             </div>
           ) : filteredProducts.length ? (
             <div className="grid min-h-0 content-start gap-2 overflow-y-auto pb-1 thin-scrollbar sm:grid-cols-2 lg:flex-1 lg:grid-cols-[repeat(auto-fill,minmax(155px,1fr))]">
-              {filteredProducts.map(product => {
-                const out = product.stock <= 0;
+              {catalogItems.map(item => {
+                const product = item.product;
+                const out = item.stock <= 0;
                 return (
                   <button
-                    key={product.id}
-                    onClick={() => addProduct(product)}
+                    key={item.id}
+                    onClick={() => item.hasVariants ? setSelectedVariantGroup(item) : addProduct(product)}
                     disabled={out}
                     className={`group relative flex min-h-[142px] flex-col rounded-2xl border bg-[#FFFDF8] p-3 text-left transition-all ${
                       out ? "cursor-not-allowed border-[#F5EFE6] opacity-60" : "border-[#E8DDD0] hover:-translate-y-1 hover:border-[#C9BBA8] hover:shadow-[0_18px_35px_-28px_rgba(33,78,59,0.45)]"
                     }`}
                   >
-                    <div className="flex items-start justify-between">
-                      <div className="grid size-10 place-items-center rounded-xl bg-[#EAF4FA] text-xl transition-transform group-hover:scale-110">{product.emoji}</div>
-                      <StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} />
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="max-w-[70%] truncate rounded-full bg-[#EAF4FA] px-2 py-1 text-[9px] font-semibold text-[#5FA0BE]">{product.categoryName}{item.hasVariants ? ` · ${item.variants.length} 種規格` : ""}</span>
+                      <StockBadge stock={item.stock} safetyStock={item.safetyStock} unit={product.unit} />
                     </div>
                     <div className="mt-2 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-[1.45] text-[#5C4A3A]">{product.name}</div>
-                    <div className="mt-1 text-[9px] text-[#B0A090]">{product.categoryName} · {product.sku}</div>
+                    <div className="mt-1 line-clamp-1 text-[9px] text-[#B0A090]">{item.hasVariants ? item.variants.map(variant => variant.variantName).join(" · ") : product.sku}</div>
                     <div className="mt-auto flex items-end justify-between pt-3">
                       <div>
-                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{formatMoney(product.price)}</div>
-                        <div className="text-[9px] text-[#B0A090]">/ {product.unit}</div>
+                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{item.minPrice === item.maxPrice ? formatMoney(item.minPrice) : `${formatMoney(item.minPrice)}–${formatMoney(item.maxPrice)}`}</div>
+                        <div className="text-[9px] text-[#B0A090]">{item.hasVariants ? "依規格選擇售價" : `/ ${product.unit}`}</div>
                       </div>
-                      <span className={`grid size-8 place-items-center rounded-full ${out ? "bg-[#F5EFE6] text-[#B0A090]" : "bg-[#EAF4FA] text-[#5FA0BE] group-hover:bg-[#5FA0BE] group-hover:text-[#FFFDF8]"}`}>
-                        <Plus className="size-4" />
-                      </span>
                     </div>
                   </button>
                 );
@@ -854,6 +893,32 @@ export default function Pos() {
         </SheetContent>
       </Sheet>
 
+      <Dialog open={Boolean(selectedVariantGroup)} onOpenChange={open => !open && setSelectedVariantGroup(null)}>
+        <DialogContent className="max-h-[82vh] overflow-y-auto rounded-2xl border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl text-[#5C4A3A]">選擇商品規格</DialogTitle>
+            <DialogDescription>{selectedVariantGroup?.product.name} · 點選要加入購物車的規格</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {selectedVariantGroup?.variants.map(variant => (
+              <button
+                key={variant.id}
+                disabled={variant.stock <= 0}
+                onClick={() => { addProduct(variant); setSelectedVariantGroup(null); }}
+                className="flex w-full items-center gap-3 rounded-xl border border-[#E8DDD0] px-4 py-3 text-left transition-colors hover:border-[#7BB8D4] hover:bg-[#EAF4FA] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-[#5C4A3A]">{variant.variantName}</span>
+                  <span className="mt-1 block text-[10px] text-[#8B7765]">SKU {variant.sku} · 庫存 {variant.stock} {variant.unit}</span>
+                </span>
+                <span className="font-display text-base font-bold tabular-nums text-[#5FA0BE]">{formatMoney(variant.price)}</span>
+                {variant.stock <= 0 && <span className="text-[10px] text-[#B65749]">缺貨</span>}
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={customerOpen} onOpenChange={setCustomerOpen}>
         <DialogContent className="max-h-[88vh] overflow-hidden rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-lg">
           <DialogHeader className="border-b border-[#F5EFE6] px-5 pb-4 pt-5">
@@ -872,7 +937,6 @@ export default function Pos() {
                 />
               </div>
               <Button variant="outline" className="h-10 rounded-xl border-[#E8DDD0]" onClick={() => setShowNewCustomer(value => !value)}>
-                <UserPlus className="size-4" />
                 新會員
               </Button>
             </div>
@@ -992,7 +1056,7 @@ export default function Pos() {
                   {order.items.slice(0, 4).map(line => (
                     <span key={line.productId} className="rounded-full bg-[#F5EFE6] px-2 py-0.5 text-[9px] text-[#7A6A5A]">{line.name} ×{line.quantity}</span>
                   ))}
-                  {order.items.length > 4 && <span className="text-[9px] text-[#B0A090]">+{order.items.length - 4}</span>}
+                  {order.items.length > 4 && <span className="text-[9px] text-[#B0A090]">另 {order.items.length - 4} 項</span>}
                 </div>
               </div>
             )) : (

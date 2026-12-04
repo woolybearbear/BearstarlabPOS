@@ -16,7 +16,7 @@ type InventoryProduct = {
   id: number;
   name: string;
   sku: string;
-  emoji: string;
+  variantName?: string | null;
   stock: number;
   safetyStock: number;
   unit: string;
@@ -73,7 +73,7 @@ function AdjustDialog({
       <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl">調整庫存</DialogTitle>
-          <DialogDescription>{product?.name}</DialogDescription>
+          <DialogDescription>{product ? `${product.name}${product.variantName ? ` · ${product.variantName}` : ""}` : ""}</DialogDescription>
         </DialogHeader>
         {product && (
           <div className="space-y-4">
@@ -215,9 +215,8 @@ export default function Inventory() {
                     <tr key={product.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="grid size-10 place-items-center rounded-xl bg-[#EAF4FA] text-lg">{product.emoji}</div>
                           <div>
-                            <div className="max-w-[280px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</div>
+                            <div className="max-w-[280px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}{product.variantName ? ` · ${product.variantName}` : ""}</div>
                             <div className="mt-0.5 font-display text-[9px] text-[#B0A090]">{product.sku}</div>
                           </div>
                         </div>

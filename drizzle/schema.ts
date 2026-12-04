@@ -55,6 +55,8 @@ export const products = mysqlTable(
   {
     id: int("id").autoincrement().primaryKey(),
     name: varchar("name", { length: 160 }).notNull(),
+    variantGroupId: varchar("variantGroupId", { length: 36 }),
+    variantName: varchar("variantName", { length: 100 }),
     sku: varchar("sku", { length: 64 }).notNull(),
     barcode: varchar("barcode", { length: 64 }),
     categoryId: int("categoryId"),
@@ -73,6 +75,7 @@ export const products = mysqlTable(
     skuUnique: uniqueIndex("products_sku_unique").on(table.sku),
     barcodeUnique: uniqueIndex("products_barcode_unique").on(table.barcode),
     categoryIdx: index("products_category_idx").on(table.categoryId),
+    variantGroupIdx: index("products_variant_group_idx").on(table.variantGroupId),
     activeIdx: index("products_active_idx").on(table.active),
   })
 );
@@ -164,6 +167,8 @@ export const sales = mysqlTable(
     taxAmount: int("taxAmount").default(0).notNull(),
     total: int("total").default(0).notNull(),
     costTotal: int("costTotal").default(0).notNull(),
+    paymentFee: int("paymentFee").default(0).notNull(),
+    paymentFeeRateBps: int("paymentFeeRateBps").default(0).notNull(),
     paymentMethod: mysqlEnum("paymentMethod", ["cash", "card", "linepay", "transfer"]).default("cash").notNull(),
     cashReceived: int("cashReceived").default(0).notNull(),
     changeDue: int("changeDue").default(0).notNull(),
@@ -287,6 +292,7 @@ export const storeSettings = mysqlTable("storeSettings", {
   taxRate: int("taxRate").default(5).notNull(),
   pointsRate: int("pointsRate").default(100).notNull(),
   pointsValue: int("pointsValue").default(1).notNull(),
+  linePayFeeRateBps: int("linePayFeeRateBps").default(231).notNull(),
   lowStockThreshold: int("lowStockThreshold").default(5).notNull(),
   allowNegativeStock: boolean("allowNegativeStock").default(false).notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

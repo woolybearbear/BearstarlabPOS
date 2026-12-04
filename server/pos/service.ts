@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-orm";
 import {
   categories,
@@ -181,7 +182,7 @@ export async function listProducts(input: {
   const filters = [];
   if (input.search?.trim()) {
     const term = `%${input.search.trim()}%`;
-    filters.push(or(like(products.name, term), like(products.sku, term), like(products.barcode, term)));
+    filters.push(or(like(products.name, term), like(products.variantName, term), like(products.sku, term), like(products.barcode, term)));
   }
   if (input.categoryId) filters.push(eq(products.categoryId, input.categoryId));
   if (!input.includeInactive && input.status !== "all" && input.status !== "inactive") {
@@ -215,8 +216,38 @@ export async function getProduct(id: number) {
   return row;
 }
 
+async function ensureProductIdentifiersAvailable(
+  db: PosDb,
+  identifiers: { sku: string; barcode?: string | null }[],
+  excludeId?: number,
+) {
+  const skuValues = identifiers.map(item => item.sku.trim());
+  const barcodeValues = identifiers.map(item => item.barcode?.trim()).filter((value): value is string => Boolean(value));
+  const skuKeys = skuValues.map(value => value.toLowerCase());
+  const barcodeKeys = barcodeValues.map(value => value.toLowerCase());
+  if (new Set(skuKeys).size !== skuKeys.length) throw new Error("每個規格的 SKU 必須不同");
+  if (new Set(barcodeKeys).size !== barcodeKeys.length) throw new Error("每個規格的條碼必須不同");
+
+  const filters = [inArray(products.sku, skuValues)];
+  if (barcodeValues.length) filters.push(inArray(products.barcode, barcodeValues));
+  const matches = await db
+    .select({ id: products.id, sku: products.sku, barcode: products.barcode })
+    .from(products)
+    .where(or(...filters));
+  const existing = matches.filter(row => row.id !== excludeId);
+  const existingSkus = new Set(existing.map(row => row.sku.toLowerCase()));
+  const existingBarcodes = new Set(existing.map(row => row.barcode?.toLowerCase()).filter(Boolean));
+  for (const item of identifiers) {
+    const sku = item.sku.trim();
+    if (existingSkus.has(sku.toLowerCase())) throw new Error(`SKU「${sku}」已被使用，請改用不同 SKU。`);
+    const barcode = item.barcode?.trim();
+    if (barcode && existingBarcodes.has(barcode.toLowerCase())) throw new Error(`條碼「${barcode}」已被使用，請改用不同條碼。`);
+  }
+}
+
 export async function createProduct(input: typeof products.$inferInsert) {
   const db = await dbOrThrow();
+  await ensureProductIdentifiersAvailable(db, [{ sku: input.sku, barcode: input.barcode }]);
   const result = await db.insert(products).values(input);
   const id = insertId(result);
   await db.insert(stockMovements).values({
@@ -231,8 +262,65 @@ export async function createProduct(input: typeof products.$inferInsert) {
   return getProduct(id);
 }
 
+export async function createProductVariants(input: {
+  name: string;
+  categoryId?: number | null;
+  safetyStock: number;
+  unit: string;
+  description?: string | null;
+  variants: { variantName: string; sku: string; barcode?: string | null; price: number; cost: number; stock: number }[];
+}) {
+  const db = await dbOrThrow();
+  await ensureProductIdentifiersAvailable(db, input.variants);
+  const groupId = randomUUID();
+  try {
+    return await db.transaction(async tx => {
+      const ids: number[] = [];
+      for (const variant of input.variants) {
+        const result = await tx.insert(products).values({
+          name: input.name,
+          variantGroupId: groupId,
+          variantName: variant.variantName,
+          sku: variant.sku,
+          barcode: variant.barcode || null,
+          categoryId: input.categoryId ?? null,
+          price: variant.price,
+          cost: variant.cost,
+          stock: variant.stock,
+          safetyStock: input.safetyStock,
+          unit: input.unit,
+          description: input.description ?? null,
+          emoji: "",
+          active: true,
+        });
+        const id = insertId(result);
+        ids.push(id);
+        await tx.insert(stockMovements).values({
+          productId: id,
+          type: "initial",
+          quantity: variant.stock,
+          beforeStock: 0,
+          afterStock: variant.stock,
+          reference: "商品建立",
+          note: `建立規格「${variant.variantName}」的初始庫存`,
+        });
+      }
+      return tx.select().from(products).where(inArray(products.id, ids));
+    });
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === "ER_DUP_ENTRY") {
+      throw new Error("SKU 或條碼已被使用，請檢查每項規格後重試。");
+    }
+    throw error;
+  }
+}
+
 export async function updateProduct(id: number, input: Partial<typeof products.$inferInsert>) {
   const db = await dbOrThrow();
+  const current = await getProduct(id);
+  if (current) {
+    await ensureProductIdentifiersAvailable(db, [{ sku: input.sku ?? current.sku, barcode: input.barcode === undefined ? current.barcode : input.barcode }], id);
+  }
   await db.update(products).set(input).where(eq(products.id, id));
   return getProduct(id);
 }
@@ -313,6 +401,7 @@ export async function listStockMovements(input: { productId?: number; limit?: nu
     .select({
       movement: stockMovements,
       productName: products.name,
+      variantName: products.variantName,
       productUnit: products.unit,
       staffName: staff.name,
     })
@@ -324,7 +413,9 @@ export async function listStockMovements(input: { productId?: number; limit?: nu
     .limit(input.limit ?? 100);
   return rows.map(row => ({
     ...row.movement,
-    productName: row.productName ?? "已刪除商品",
+    productName: row.productName
+      ? row.variantName ? `${row.productName} · ${row.variantName}` : row.productName
+      : "已刪除商品",
     productUnit: row.productUnit ?? "個",
     staffName: row.staffName ?? "系統",
   }));
@@ -524,7 +615,9 @@ export async function createPurchaseOrder(input: {
       input.items.map(item => ({
         purchaseOrderId: orderId,
         productId: item.productId,
-        productName: productMap.get(item.productId)!.name,
+        productName: productMap.get(item.productId)!.variantName
+          ? `${productMap.get(item.productId)!.name} · ${productMap.get(item.productId)!.variantName}`
+          : productMap.get(item.productId)!.name,
         quantity: item.quantity,
         unitCost: item.unitCost,
         total: item.quantity * item.unitCost,
@@ -784,7 +877,7 @@ export async function createSale(input: {
   staffId?: number | null;
   discountAmount?: number;
   pointsToRedeem?: number;
-  paymentMethod: "cash" | "card" | "linepay" | "transfer";
+  paymentMethod: "cash" | "linepay" | "transfer";
   cashReceived?: number;
   note?: string;
 }) {
@@ -833,6 +926,8 @@ export async function createSale(input: {
     if (pointsDiscount > beforePoints) throw new Error("點數折抵不可超過應付金額");
     const total = beforePoints - pointsDiscount;
     if (total < 0) throw new Error("折扣後金額不可為負數");
+    const paymentFeeRateBps = input.paymentMethod === "linepay" ? settings.linePayFeeRateBps : 0;
+    const paymentFee = Math.round((total * paymentFeeRateBps) / 10000);
     const taxAmount = Math.round(total - total / (1 + settings.taxRate / 100));
     const pointsEarned = customer ? Math.floor(total / Math.max(1, settings.pointsRate)) : 0;
     let cashReceived = Number(input.cashReceived ?? 0);
@@ -856,6 +951,8 @@ export async function createSale(input: {
       taxAmount,
       total,
       costTotal,
+      paymentFee,
+      paymentFeeRateBps,
       paymentMethod: input.paymentMethod,
       cashReceived,
       changeDue,
@@ -868,7 +965,7 @@ export async function createSale(input: {
       await tx.insert(saleItems).values({
         saleId,
         productId: line.product.id,
-        productName: line.product.name,
+        productName: line.product.variantName ? `${line.product.name} · ${line.product.variantName}` : line.product.name,
         sku: line.product.sku,
         quantity: line.quantity,
         returnedQty: 0,
@@ -1129,7 +1226,7 @@ export async function getDashboard() {
     topProducts,
     lowStock: lowStock.slice(0, 6).map(product => ({
       id: product.id,
-      name: product.name,
+      name: product.variantName ? `${product.name} · ${product.variantName}` : product.name,
       stock: product.stock,
       safetyStock: product.safetyStock,
       unit: product.unit,
@@ -1183,6 +1280,7 @@ export async function getReports(start: string, end: string) {
   const returnCost = returnItems.reduce((sum, item) => sum + Number(item.cost ?? 0) * item.ret.quantity, 0);
   const netCost = Math.max(0, cost - returnCost);
   const orders = saleRows.length;
+  const paymentFees = saleRows.reduce((sum, row) => sum + row.sale.paymentFee, 0);
 
   const dailyMap = new Map<string, number>();
   for (const row of saleRows) {
@@ -1247,6 +1345,7 @@ export async function getReports(start: string, end: string) {
       refunds,
       discounts,
       cost: netCost,
+      paymentFees,
       grossProfit: revenue - netCost,
       grossMargin: revenue > 0 ? Math.round(((revenue - netCost) / revenue) * 100) : 0,
       orders,

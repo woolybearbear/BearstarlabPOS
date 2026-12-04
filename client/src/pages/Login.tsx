@@ -13,7 +13,7 @@ export default function Login() {
         <div className="max-w-xl">
           <div className="flex items-center gap-3">
             <BrandMark size={54} />
-            <Wordmark dark />
+            <Wordmark />
           </div>
 
           <div className="mt-12 inline-flex items-center gap-2 rounded-full border border-[#E8DDCB] bg-[#FFFDF8] px-3 py-1.5 text-[11px] font-semibold text-[#7A6A4D]">

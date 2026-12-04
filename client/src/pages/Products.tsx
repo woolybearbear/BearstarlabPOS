@@ -24,7 +24,7 @@ type ProductDraft = {
   stock: number;
   safetyStock: number;
   unit: string;
-  emoji: string;
+  variantName: string;
   description: string;
   active: boolean;
 };
@@ -39,12 +39,21 @@ const emptyDraft: ProductDraft = {
   stock: 0,
   safetyStock: 5,
   unit: "個",
-  emoji: "🐹",
+  variantName: "",
   description: "",
   active: true,
 };
 
-const emojiChoices = ["🐹", "🌾", "🌱", "🧻", "🏠", "💧", "🍓", "🎃", "🪵", "🎡", "🧺", "🛁"];
+type VariantDraft = {
+  variantName: string;
+  sku: string;
+  barcode: string;
+  price: number;
+  cost: number;
+  stock: number;
+};
+
+const newVariant = (): VariantDraft => ({ variantName: "", sku: "", barcode: "", price: 0, cost: 0, stock: 0 });
 
 function ProductDialog({
   open,
@@ -59,9 +68,13 @@ function ProductDialog({
 }) {
   const utils = trpc.useUtils();
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
+  const [hasVariants, setHasVariants] = useState(false);
+  const [variants, setVariants] = useState<VariantDraft[]>([newVariant(), newVariant()]);
 
   useEffect(() => {
     if (!open) return;
+    setHasVariants(false);
+    setVariants([newVariant(), newVariant()]);
     setDraft(
       product
         ? {
@@ -74,7 +87,7 @@ function ProductDialog({
             stock: product.stock,
             safetyStock: product.safetyStock,
             unit: product.unit,
-            emoji: product.emoji,
+            variantName: product.variantName ?? "",
             description: product.description ?? "",
             active: product.active,
           }
@@ -85,6 +98,16 @@ function ProductDialog({
   const createMutation = trpc.pos.products.create.useMutation({
     onSuccess: () => {
       toast.success("商品已建立");
+      onOpenChange(false);
+      void utils.pos.products.list.invalidate();
+      void utils.pos.categories.list.invalidate();
+      void utils.pos.dashboard.get.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const createVariantsMutation = trpc.pos.products.createVariants.useMutation({
+    onSuccess: () => {
+      toast.success("商品規格已建立");
       onOpenChange(false);
       void utils.pos.products.list.invalidate();
       void utils.pos.categories.list.invalidate();
@@ -104,6 +127,24 @@ function ProductDialog({
 
   function submit() {
     if (!draft.name.trim()) return toast.error("請輸入商品名稱");
+    if (hasVariants) {
+      if (variants.length < 2) return toast.error("規格商品至少需要兩種規格");
+      if (variants.some(variant => !variant.variantName.trim() || !variant.sku.trim())) return toast.error("請填寫每個規格名稱與 SKU");
+      if (variants.some(variant => variant.price < 0 || variant.cost < 0 || variant.stock < 0)) return toast.error("價格、成本與初始庫存不可為負數");
+      const skuKeys = variants.map(variant => variant.sku.trim().toLowerCase());
+      if (new Set(skuKeys).size !== skuKeys.length) return toast.error("每個規格的 SKU 必須不同");
+      const barcodeKeys = variants.map(variant => variant.barcode.trim().toLowerCase()).filter(Boolean);
+      if (new Set(barcodeKeys).size !== barcodeKeys.length) return toast.error("每個規格的條碼必須不同");
+      createVariantsMutation.mutate({
+        name: draft.name,
+        categoryId: draft.categoryId,
+        safetyStock: draft.safetyStock,
+        unit: draft.unit,
+        description: draft.description,
+        variants: variants.map(variant => ({ ...variant, barcode: variant.barcode || null })),
+      });
+      return;
+    }
     if (!draft.sku.trim()) return toast.error("請輸入 SKU");
     if (draft.price < 0 || draft.cost < 0) return toast.error("售價與成本不可為負數");
     if (draft.price < draft.cost) toast.warning("售價低於成本，請再確認一次");
@@ -118,7 +159,7 @@ function ProductDialog({
         cost: draft.cost,
         safetyStock: draft.safetyStock,
         unit: draft.unit,
-        emoji: draft.emoji,
+        variantName: draft.variantName || null,
         description: draft.description,
         active: draft.active,
       });
@@ -133,41 +174,43 @@ function ProductDialog({
     }
   }
 
-  const pending = createMutation.isPending || updateMutation.isPending;
+  const pending = createMutation.isPending || createVariantsMutation.isPending || updateMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-2xl thin-scrollbar">
         <DialogHeader className="border-b border-[#F5EFE6] px-6 pb-4 pt-6">
           <DialogTitle className="font-serif text-2xl text-[#5C4A3A]">{product ? "編輯商品" : "新增商品"}</DialogTitle>
-          <DialogDescription>{product ? "調整售價、分類或上架狀態。" : "把店裡的新好物放進系統，開始被看見。"}</DialogDescription>
+          <DialogDescription>{product ? "調整商品資料或此規格的價格與庫存設定。" : "輸入商品資料；有尺寸、容量或口味差異時，可一次建立多個規格。"}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 px-6 py-5">
-          <div className="flex items-start gap-4">
-            <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#EAF4FA] text-3xl">{draft.emoji}</div>
-            <div className="flex-1">
-              <Label className="text-[11px] text-[#7A6A5A]">商品圖示</Label>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {emojiChoices.map(emoji => (
-                  <button key={emoji} onClick={() => setDraft({ ...draft, emoji })} className={cn("grid size-8 place-items-center rounded-lg text-lg transition-colors", draft.emoji === emoji ? "bg-[#5FA0BE]" : "bg-[#F5EFE6] hover:bg-[#E8E0D4]")}>{emoji}</button>
-                ))}
-              </div>
-            </div>
-          </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label>商品名稱 *</Label>
               <Input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} className="mt-1.5" placeholder="例：天然紙棉墊材 1kg" />
             </div>
-            <div>
-              <Label>SKU *</Label>
-              <Input value={draft.sku} onChange={event => setDraft({ ...draft, sku: event.target.value })} className="mt-1.5 font-display" placeholder="HS-BD-001" />
-            </div>
-            <div>
-              <Label>條碼</Label>
-              <Input value={draft.barcode} onChange={event => setDraft({ ...draft, barcode: event.target.value })} className="mt-1.5 font-display" placeholder="4712001000059" />
-            </div>
+            {!product && (
+              <label className="flex items-start gap-2 rounded-xl bg-[#EAF4FA] px-3 py-3 text-[11px] text-[#5C4A3A] sm:col-span-2">
+                <input type="checkbox" checked={hasVariants} onChange={event => setHasVariants(event.target.checked)} className="mt-0.5 size-4 accent-[#5FA0BE]" />
+                <span><span className="font-semibold">此商品有多種規格</span><span className="ml-1 text-[#7A6A5A]">（例如尺寸、容量或口味；各規格各自管理 SKU、價格和庫存）</span></span>
+              </label>
+            )}
+            {product?.variantGroupId && (
+              <div>
+                <Label>規格名稱 *</Label>
+                <Input value={draft.variantName} onChange={event => setDraft({ ...draft, variantName: event.target.value })} className="mt-1.5" placeholder="例：小包／大包、草莓口味" />
+              </div>
+            )}
+            {!hasVariants && <>
+              <div>
+                <Label>SKU *</Label>
+                <Input value={draft.sku} onChange={event => setDraft({ ...draft, sku: event.target.value })} className="mt-1.5 font-display" placeholder="HS-BD-001" />
+              </div>
+              <div>
+                <Label>條碼</Label>
+                <Input value={draft.barcode} onChange={event => setDraft({ ...draft, barcode: event.target.value })} className="mt-1.5 font-display" placeholder="4712001000059" />
+              </div>
+            </>}
             <div>
               <Label>分類</Label>
               <select
@@ -183,22 +226,47 @@ function ProductDialog({
               <Label>單位</Label>
               <Input value={draft.unit} onChange={event => setDraft({ ...draft, unit: event.target.value })} className="mt-1.5" placeholder="包 / 個 / 罐" />
             </div>
-            <div>
-              <Label>售價（NT$）*</Label>
-              <Input type="number" min={0} value={draft.price || ""} onChange={event => setDraft({ ...draft, price: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
-            </div>
-            <div>
-              <Label>進貨成本（NT$）*</Label>
-              <Input type="number" min={0} value={draft.cost || ""} onChange={event => setDraft({ ...draft, cost: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
-            </div>
-            <div>
-              <Label>{product ? "目前庫存（請至庫存頁調整）" : "初始庫存"}</Label>
-              <Input type="number" min={0} value={draft.stock || ""} disabled={Boolean(product)} onChange={event => setDraft({ ...draft, stock: Number(event.target.value) || 0 })} className="mt-1.5 font-display disabled:bg-[#F5EFE6]" />
-            </div>
+            {!hasVariants && <>
+              <div>
+                <Label>售價（NT$）*</Label>
+                <Input type="number" min={0} value={draft.price || ""} onChange={event => setDraft({ ...draft, price: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
+              </div>
+              <div>
+                <Label>進貨成本（NT$）*</Label>
+                <Input type="number" min={0} value={draft.cost || ""} onChange={event => setDraft({ ...draft, cost: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
+              </div>
+              <div>
+                <Label>{product ? "目前庫存（請至庫存頁調整）" : "初始庫存"}</Label>
+                <Input type="number" min={0} value={draft.stock || ""} disabled={Boolean(product)} onChange={event => setDraft({ ...draft, stock: Number(event.target.value) || 0 })} className="mt-1.5 font-display disabled:bg-[#F5EFE6]" />
+              </div>
+            </>}
             <div>
               <Label>安全庫存</Label>
               <Input type="number" min={0} value={draft.safetyStock || ""} onChange={event => setDraft({ ...draft, safetyStock: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
             </div>
+            {hasVariants && (
+              <div className="space-y-3 sm:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div><Label>商品規格</Label><p className="mt-0.5 text-[10px] text-[#8B7765]">每種規格可有不同條碼、售價、成本和初始庫存。</p></div>
+                  <Button type="button" variant="outline" size="sm" className="h-8 rounded-full" disabled={variants.length >= 30} onClick={() => setVariants(current => [...current, newVariant()])}><Plus className="size-3.5" />新增規格</Button>
+                </div>
+                {variants.map((variant, index) => (
+                  <div key={index} className="rounded-xl border border-[#E8DDD0] bg-[#FBF8F2] p-3">
+                    <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#5FA0BE]">規格 {index + 1}</span>{variants.length > 2 && <button type="button" onClick={() => setVariants(current => current.filter((_, row) => row !== index))} className="text-[10px] text-[#B65749]">移除</button>}</div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div><Label className="text-[10px]">規格名稱 *</Label><Input value={variant.variantName} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, variantName: event.target.value } : item))} className="mt-1 h-9 bg-white" placeholder="例如：小包／原味" /></div>
+                      <div><Label className="text-[10px]">SKU *</Label><Input value={variant.sku} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, sku: event.target.value } : item))} className="mt-1 h-9 bg-white font-display" placeholder={`HS-001-${index + 1}`} /></div>
+                      <div><Label className="text-[10px]">條碼</Label><Input value={variant.barcode} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, barcode: event.target.value } : item))} className="mt-1 h-9 bg-white font-display" /></div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div><Label className="text-[10px]">售價</Label><Input type="number" min={0} value={variant.price || ""} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, price: Number(event.target.value) || 0 } : item))} className="mt-1 h-9 bg-white px-2 font-display" /></div>
+                        <div><Label className="text-[10px]">成本</Label><Input type="number" min={0} value={variant.cost || ""} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, cost: Number(event.target.value) || 0 } : item))} className="mt-1 h-9 bg-white px-2 font-display" /></div>
+                        <div><Label className="text-[10px]">初始庫存</Label><Input type="number" min={0} value={variant.stock || ""} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, stock: Number(event.target.value) || 0 } : item))} className="mt-1 h-9 bg-white px-2 font-display" /></div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="sm:col-span-2">
               <Label>商品說明</Label>
               <Textarea value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })} className="mt-1.5 min-h-20" placeholder="材質、適用對象、使用方式…" />
@@ -210,7 +278,7 @@ function ProductDialog({
               </label>
             )}
           </div>
-          {draft.price > 0 && (
+          {!hasVariants && draft.price > 0 && (
             <div className="rounded-xl bg-[#FBF8F2] px-3 py-2 text-[11px] text-[#7A6A5A]">
               預估毛利率 <span className="font-display font-bold text-[#5FA0BE]">{Math.round(((draft.price - draft.cost) / draft.price) * 100)}%</span>
               <span className="ml-2 text-[#B0A090]">每件毛利 {formatMoney(draft.price - draft.cost)}</span>
@@ -379,10 +447,9 @@ export default function Products() {
                   <tr key={product.id} className="border-b border-[#F3EDE3] transition-colors hover:bg-[#FBF8F2]/60">
                     <td className="min-w-[220px] px-5 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="grid size-10 place-items-center rounded-xl bg-[#EAF4FA] text-lg">{product.emoji}</div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="max-w-[260px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</span>
+                            <span className="max-w-[260px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}{product.variantName ? ` · ${product.variantName}` : ""}</span>
                             {!product.active && <span className="rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[8px] text-[#8B7765]">已下架</span>}
                           </div>
                           <div
@@ -421,7 +488,7 @@ export default function Products() {
       <AlertDialog open={Boolean(deleting)} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent className="rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8]">
           <AlertDialogHeader>
-            <AlertDialogTitle>確定要刪除「{deleting?.name}」嗎？</AlertDialogTitle>
+            <AlertDialogTitle>確定要刪除「{deleting?.name}{deleting?.variantName ? ` · ${deleting.variantName}` : ""}」嗎？</AlertDialogTitle>
             <AlertDialogDescription>若商品已有交易或採購紀錄，系統會保留歷史資料並將商品改為下架，不會直接刪除。</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

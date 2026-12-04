@@ -3,7 +3,7 @@ import { protectedProcedure, router } from "../_core/trpc";
 import * as service from "./service";
 
 const staffRole = z.enum(["owner", "manager", "cashier"]);
-const paymentMethod = z.enum(["cash", "card", "linepay", "transfer"]);
+const paymentMethod = z.enum(["cash", "linepay", "transfer"]);
 const refundMethod = z.enum(["cash", "card", "linepay", "transfer", "store_credit"]);
 
 const productInput = z.object({
@@ -17,7 +17,8 @@ const productInput = z.object({
   safetyStock: z.number().int().min(0),
   unit: z.string().trim().min(1).max(16),
   description: z.string().trim().max(2000).optional().nullable(),
-  emoji: z.string().trim().max(16),
+  variantName: z.string().trim().max(100).optional().nullable(),
+  emoji: z.string().trim().max(16).optional().default(""),
   active: z.boolean(),
 });
 
@@ -56,6 +57,7 @@ export const posRouter = router({
           taxRate: z.number().int().min(0).max(30),
           pointsRate: z.number().int().min(1).max(10000),
           pointsValue: z.number().int().min(1).max(100),
+          linePayFeeRateBps: z.number().int().min(0).max(1000),
           lowStockThreshold: z.number().int().min(0).max(9999),
           allowNegativeStock: z.boolean(),
         })
@@ -144,8 +146,31 @@ export const posRouter = router({
         barcode: input.barcode || null,
         categoryId: input.categoryId || null,
         description: input.description || null,
+        variantName: input.variantName || null,
+        emoji: input.emoji ?? "",
       })
     ),
+    createVariants: protectedProcedure
+      .input(z.object({
+        name: z.string().trim().min(1, "請輸入商品名稱").max(160),
+        categoryId: z.number().int().positive().optional().nullable(),
+        safetyStock: z.number().int().min(0),
+        unit: z.string().trim().min(1).max(16),
+        description: z.string().trim().max(2000).optional().nullable(),
+        variants: z.array(z.object({
+          variantName: z.string().trim().min(1, "請填寫規格名稱").max(100),
+          sku: z.string().trim().min(1, "請輸入 SKU").max(64),
+          barcode: z.string().trim().max(64).optional().nullable(),
+          price: z.number().int().min(0),
+          cost: z.number().int().min(0),
+          stock: z.number().int().min(0),
+        })).min(2, "規格商品至少需要兩種規格").max(30),
+      }))
+      .mutation(({ input }) => service.createProductVariants({
+        ...input,
+        categoryId: input.categoryId || null,
+        description: input.description || null,
+      })),
     update: protectedProcedure
       .input(productInput.partial().extend({ id: z.number().int().positive() }))
       .mutation(({ input }) => {

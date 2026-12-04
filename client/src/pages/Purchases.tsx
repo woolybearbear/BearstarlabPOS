@@ -26,7 +26,7 @@ function CreatePurchaseDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   suppliers: SupplierRow[];
-  products: { id: number; name: string; cost: number; sku: string }[];
+  products: { id: number; name: string; variantName?: string | null; cost: number; sku: string }[];
   staff: { id: number; name: string }[];
 }) {
   const utils = trpc.useUtils();
@@ -124,7 +124,7 @@ function CreatePurchaseDialog({
                 <div key={index} className="grid grid-cols-[1fr_70px_90px_30px] items-center gap-2">
                   <select value={item.productId ?? ""} onChange={event => chooseProduct(index, Number(event.target.value))} className="h-9 min-w-0 rounded-lg border border-[#E8DDD0] bg-white px-2 text-[11px]">
                     <option value="">選擇商品</option>
-                    {products.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
+                    {products.map(product => <option key={product.id} value={product.id}>{product.name}{product.variantName ? ` · ${product.variantName}` : ""} · {product.sku}</option>)}
                   </select>
                   <Input type="number" min={1} value={item.quantity || ""} onChange={event => updateItem(index, { quantity: Number(event.target.value) || 0 })} className="h-9 text-center font-display text-xs" placeholder="數量" />
                   <Input type="number" min={0} value={item.unitCost || ""} onChange={event => updateItem(index, { unitCost: Number(event.target.value) || 0 })} className="h-9 text-right font-display text-xs" placeholder="成本" />
@@ -354,7 +354,7 @@ export default function Purchases() {
         )}
       </SectionCard>
 
-      <CreatePurchaseDialog open={createOpen} onOpenChange={setCreateOpen} suppliers={suppliers ?? []} products={(products ?? []).map(product => ({ id: product.id, name: product.name, cost: product.cost, sku: product.sku }))} staff={staff ?? []} />
+      <CreatePurchaseDialog open={createOpen} onOpenChange={setCreateOpen} suppliers={suppliers ?? []} products={(products ?? []).map(product => ({ id: product.id, name: product.name, variantName: product.variantName, cost: product.cost, sku: product.sku }))} staff={staff ?? []} />
       <PurchaseDetail order={detail} onClose={() => setDetail(null)} staffId={staffId} />
     </div>
   );
