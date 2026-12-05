@@ -262,7 +262,7 @@ function CartPanel({
         )}
       </div>
 
-      <div className="border-t border-[#F5EFE6] bg-[#FFFDF8] px-4 py-4">
+      <div className="max-h-[65%] min-h-0 overflow-y-auto thin-scrollbar border-t border-[#F5EFE6] bg-[#FFFDF8] px-4 py-4">
         <div className="mb-3 flex items-center gap-2">
           <Label className="shrink-0 text-[10px] text-[#8B7765]">經手店員</Label>
           <select
@@ -768,7 +768,7 @@ export default function Pos() {
         </div>
       </div>
 
-      <div className="grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-h-0 gap-3 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3">
           <SectionCard className="overflow-hidden">
             <div className="p-3">
@@ -863,8 +863,8 @@ export default function Pos() {
           )}
         </div>
 
-        <aside className="hidden min-h-0 lg:block">
-          <div className="h-full min-h-0 overflow-hidden rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] shadow-[0_16px_38px_-30px_rgba(95,160,190,0.5)]">
+        <aside className="hidden h-full min-h-0 lg:block">
+          <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-[#E8DDD0] bg-[#FFFDF8] shadow-[0_16px_38px_-30px_rgba(95,160,190,0.5)]">
             <CartPanel {...cartPanelProps} />
           </div>
         </aside>
