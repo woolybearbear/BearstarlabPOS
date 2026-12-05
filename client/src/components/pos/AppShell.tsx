@@ -85,7 +85,7 @@ const pageMeta: Record<string, { title: string; caption: string }> = {
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const [location] = useLocation();
   return (
-    <nav className="flex flex-1 flex-col gap-6 overflow-y-auto px-1 py-2">
+    <nav className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-1 py-2">
       {navGroups.map(group => (
         <div key={group.label}>
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D8EBF5]">{group.label}</p>
@@ -141,7 +141,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </span>
       </Link>
 
-      <div className="mt-6 min-h-0 flex-1">
+      <div className="mt-6 flex min-h-0 flex-1 flex-col">
         <NavList onNavigate={onNavigate} />
       </div>
 
