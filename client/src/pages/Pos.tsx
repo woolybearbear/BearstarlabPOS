@@ -881,6 +881,24 @@ export default function Pos() {
             <ChevronRight className="size-4" />
           </Button>
         </div>
+        {cart.length > 0 && (
+          <div className="mt-2 flex max-w-full gap-1.5 overflow-x-auto pb-0.5 no-scrollbar" aria-label="已加入購物車的商品">
+            {cart.map(line => (
+              <div key={line.productId} className="flex h-9 max-w-[210px] shrink-0 items-center gap-1 rounded-full border border-[#E8DDD0] bg-white pl-3 pr-1">
+                <span className="min-w-0 truncate text-[10px] font-medium text-[#5C4A3A]">{line.name} × {line.quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => removeLine(line.productId)}
+                  aria-label={`移除${line.name}`}
+                  title={`移除${line.name}`}
+                  className="grid size-7 shrink-0 place-items-center rounded-full text-[#8B7765] hover:bg-[#F9E7E2] hover:text-[#B65749]"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <Sheet open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
