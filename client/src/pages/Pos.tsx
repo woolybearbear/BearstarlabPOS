@@ -217,35 +217,35 @@ function CartPanel({
         {cart.length ? (
           <div className="divide-y divide-[#F3EDE3] px-4">
             {cart.map(line => (
-              <div key={line.productId} className="py-3">
+              <div key={line.productId} className="py-4">
                 <div className="flex gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-[#5C4A3A]">{line.name}</div>
-                        <div className="mt-0.5 text-[9px] text-[#B0A090]">{line.sku} · {formatMoney(line.price)} / {line.unit}</div>
+                        <div className="line-clamp-2 text-sm font-semibold leading-5 text-[#5C4A3A]">{line.name}</div>
+                        <div className="mt-1 text-[11px] text-[#8B7765]">{line.sku} · {formatMoney(line.price)} / {line.unit}</div>
                       </div>
                       <button onClick={() => onRemove(line.productId)} className="text-[#B0A090] hover:text-[#B65749]">
-                        <Trash2 className="size-3.5" />
+                        <Trash2 className="size-4" />
                       </button>
                     </div>
-                    <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="mt-3 flex items-center justify-between gap-2">
                       <div className="flex items-center rounded-full border border-[#E8DDD0] bg-[#FFFDF8]">
-                        <button onClick={() => onQuantity(line.productId, -1)} className="grid size-7 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <Minus className="size-3" />
+                        <button onClick={() => onQuantity(line.productId, -1)} className="grid size-8 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
+                          <Minus className="size-3.5" />
                         </button>
-                        <span className="w-6 text-center font-display text-[11px] font-bold tabular-nums">{line.quantity}</span>
-                        <button onClick={() => onQuantity(line.productId, 1)} className="grid size-7 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <ChevronUp className="size-3" />
+                        <span className="w-7 text-center font-display text-xs font-bold tabular-nums">{line.quantity}</span>
+                        <button onClick={() => onQuantity(line.productId, 1)} className="grid size-8 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
+                          <ChevronUp className="size-3.5" />
                         </button>
                       </div>
                       <button
                         onClick={() => onLineDiscount(line)}
-                        className={`rounded-full px-2 py-1 text-[9px] font-semibold ${line.discountAmount > 0 ? "bg-[#FBF1DD] text-[#986A1E]" : "text-[#B0A090] hover:bg-[#F5EFE6]"}`}
+                        className={`rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${line.discountAmount > 0 ? "bg-[#FBF1DD] text-[#986A1E]" : "text-[#B0A090] hover:bg-[#F5EFE6]"}`}
                       >
                         {line.discountAmount > 0 ? `折扣 -${formatMoney(line.discountAmount)}` : "商品折扣"}
                       </button>
-                      <span className="font-display text-xs font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price * line.quantity - line.discountAmount)}</span>
+                      <span className="font-display text-sm font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price * line.quantity - line.discountAmount)}</span>
                     </div>
                   </div>
                 </div>
@@ -262,7 +262,7 @@ function CartPanel({
         )}
       </div>
 
-      <div className="max-h-[65%] min-h-0 overflow-y-auto thin-scrollbar border-t border-[#F5EFE6] bg-[#FFFDF8] px-4 py-4">
+      <div className="max-h-[45%] min-h-0 overflow-y-auto thin-scrollbar border-t border-[#F5EFE6] bg-[#FFFDF8] px-4 py-3 lg:max-h-[50%]">
         <div className="mb-3 flex items-center gap-2">
           <Label className="shrink-0 text-[10px] text-[#8B7765]">經手店員</Label>
           <select
