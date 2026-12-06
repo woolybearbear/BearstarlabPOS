@@ -31,29 +31,39 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 
 async function exportReport(data: ReportData) {
   try {
+    const headers = ["單號", "日期", "會員", "店員", "付款方式", "活體金絲熊淨營收", "訂單總額", "付款手續費", "折扣", "點數折抵", "退貨", "狀態"];
+    const rows = data.sales.map(sale => [
+      sale.saleNo,
+      formatDate(sale.createdAt),
+      sale.customerName || "散客",
+      sale.staffName,
+      paymentLabels[sale.paymentMethod] ?? sale.paymentMethod,
+      sale.liveAnimalAmount,
+      sale.total,
+      sale.paymentFee,
+      sale.discountAmount,
+      sale.pointsDiscount,
+      sale.refundTotal,
+      sale.status,
+    ]);
+    const currentMonthStart = monthStartInput();
+    const selectedMonth = data.range.start.slice(0, 7);
+    const isCurrentMonthToDate = data.range.start === currentMonthStart && data.range.end <= taipeiDateInput();
+    const isMonthToDateOrFullMonth = data.range.start === `${selectedMonth}-01` && data.range.start.slice(0, 7) === data.range.end.slice(0, 7);
+    const totalLabel = isCurrentMonthToDate
+      ? "當月總額（扣除退貨）"
+      : isMonthToDateOrFullMonth
+        ? `${selectedMonth} 總額（扣除退貨）`
+        : "所選期間總額（扣除退貨）";
+    const totalRow: (string | number)[] = Array(headers.length).fill("");
+    totalRow[0] = totalLabel;
+    totalRow[6] = data.metrics.revenue;
+    rows.push(totalRow);
     await downloadXlsx(
       `熊星研所_銷售報表_${data.range.start}_${data.range.end}.xlsx`,
       "銷售明細",
-      ["單號", "日期", "時間", "會員", "店員", "付款方式", "用品淨營收", "活體金絲熊淨營收", "訂單總額", "付款手續費", "折扣", "點數折抵", "稅額", "成本", "退貨", "毛利", "狀態"],
-      data.sales.map(sale => [
-        sale.saleNo,
-        formatDate(sale.createdAt),
-        new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(sale.createdAt)),
-        sale.customerName || "散客",
-        sale.staffName,
-        paymentLabels[sale.paymentMethod] ?? sale.paymentMethod,
-        sale.supplyAmount,
-        sale.liveAnimalAmount,
-        sale.total,
-        sale.paymentFee,
-        sale.discountAmount,
-        sale.pointsDiscount,
-        sale.taxAmount,
-        sale.costTotal,
-        sale.refundTotal,
-        sale.total - sale.refundTotal - sale.costTotal,
-        sale.status,
-      ])
+      headers,
+      rows
     );
   } catch {
     toast.error("Excel 檔案匯出失敗，請稍後再試");
