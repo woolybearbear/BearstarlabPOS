@@ -24,6 +24,7 @@ import {
   LogOut,
   Menu,
   Package,
+  PackageCheck,
   ReceiptText,
   Settings,
   ShoppingBasket,
@@ -61,6 +62,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "供應商", path: "/suppliers", icon: Truck },
       { label: "採購進貨", path: "/purchases", icon: ClipboardList },
+      { label: "客人預購單", path: "/preorders", icon: PackageCheck },
       { label: "現金班次", path: "/shifts", icon: WalletCards },
       { label: "營運報表", path: "/reports", icon: BarChart3 },
       { label: "系統設定", path: "/settings", icon: Settings },
@@ -77,6 +79,7 @@ const pageMeta: Record<string, { title: string; caption: string }> = {
   "/customers": { title: "會員管理", caption: "記得每一張熟客的臉" },
   "/suppliers": { title: "供應商", caption: "一起把好物帶進店裡" },
   "/purchases": { title: "採購進貨", caption: "補貨是每天的小冒險" },
+  "/preorders": { title: "客人預購單", caption: "先替熟客把想要的好物留好" },
   "/shifts": { title: "現金班次", caption: "把今天的現金好好收好" },
   "/reports": { title: "營運報表", caption: "從數字裡看見門市的呼吸" },
   "/settings": { title: "系統設定", caption: "把熊星研所調成你的樣子" },

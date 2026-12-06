@@ -89,6 +89,8 @@ export const statusLabels: Record<string, string> = {
   refunded: "已退貨",
   void: "已作廢",
   ordered: "待收貨",
+  arrived: "已到貨待取",
+  picked_up: "已取貨",
   draft: "草稿",
   received: "已收貨",
   cancelled: "已取消",

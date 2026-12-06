@@ -273,6 +273,35 @@ export const posRouter = router({
     ),
   }),
 
+  preorders: router({
+    list: protectedProcedure
+      .input(z.object({
+        status: z.enum(["all", "ordered", "arrived", "picked_up", "cancelled"]).optional(),
+        search: z.string().max(120).optional(),
+        page: z.number().int().min(0).max(100_000).optional(),
+      }).optional())
+      .query(({ input }) => service.listPreorders(input ?? {})),
+    get: protectedProcedure.input(z.object({ id: z.number().int().positive() })).query(({ input }) => service.getPreorder(input.id)),
+    create: protectedProcedure
+      .input(z.object({
+        customerName: z.string().trim().min(1, "請輸入客人姓名").max(80),
+        customerPhone: z.string().trim().min(6, "請輸入有效聯絡電話").max(32),
+        expectedDate: z.string().max(10).optional(),
+        deposit: z.number().int().min(0).max(2_147_483_647),
+        notes: z.string().trim().max(1000).optional(),
+        staffId: z.number().int().positive().optional().nullable(),
+        items: z.array(z.object({
+          productId: z.number().int().positive(),
+          quantity: z.number().int().min(1).max(1_000_000),
+          unitPrice: z.number().int().min(0).max(2_147_483_647),
+        })).min(1, "預購單至少需要一項商品"),
+      }))
+      .mutation(({ input }) => service.createPreorder({ ...input, staffId: input.staffId ?? undefined })),
+    updateStatus: protectedProcedure
+      .input(z.object({ id: z.number().int().positive(), status: z.enum(["arrived", "picked_up", "cancelled"]) }))
+      .mutation(({ input }) => service.updatePreorderStatus(input.id, input.status)),
+  }),
+
   shifts: router({
     current: protectedProcedure.query(() => service.getCurrentShift()),
     list: protectedProcedure.input(z.object({ limit: z.number().int().min(1).max(100).optional() }).optional()).query(({ input }) =>

@@ -4,6 +4,8 @@ import {
   categories,
   customers,
   products,
+  preorderItems,
+  preorders,
   purchaseOrderItems,
   purchaseOrders,
   saleItems,
@@ -686,6 +688,144 @@ export async function cancelPurchaseOrder(id: number) {
   if (order.status === "received") throw new Error("已收貨的採購單不可取消");
   await db.update(purchaseOrders).set({ status: "cancelled" }).where(eq(purchaseOrders.id, id));
   return { success: true };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Customer preorders                                                         */
+/* -------------------------------------------------------------------------- */
+
+export async function listPreorders(input: {
+  status?: "all" | "ordered" | "arrived" | "picked_up" | "cancelled";
+  search?: string;
+  page?: number;
+} = {}) {
+  const db = await dbOrThrow();
+  const filters = [];
+  if (input.status && input.status !== "all") filters.push(eq(preorders.status, input.status));
+  const term = input.search?.trim();
+  if (term) {
+    const pattern = `%${term}%`;
+    filters.push(or(
+      like(preorders.orderNo, pattern),
+      like(preorders.customerName, pattern),
+      like(preorders.customerPhone, pattern),
+      sql`exists (
+        select 1 from ${preorderItems}
+        where ${preorderItems.preorderId} = ${preorders.id}
+          and (${preorderItems.productName} like ${pattern}
+            or ${preorderItems.variantName} like ${pattern}
+            or ${preorderItems.sku} like ${pattern})
+      )`
+    ));
+  }
+  const page = Math.max(0, Math.floor(input.page ?? 0));
+  const pageSize = 50;
+  const where = filters.length ? and(...filters) : undefined;
+  const [countRow] = await db.select({ total: sql<number>`count(*)` }).from(preorders).where(where);
+  const total = Number(countRow?.total ?? 0);
+  const rows = await db
+    .select()
+    .from(preorders)
+    .where(where)
+    .orderBy(desc(preorders.createdAt), desc(preorders.id))
+    .limit(pageSize)
+    .offset(page * pageSize);
+  const ids = rows.map(row => row.id);
+  const items = ids.length
+    ? await db.select().from(preorderItems).where(inArray(preorderItems.preorderId, ids))
+    : [];
+  const mapped = rows.map(order => {
+    const orderItems = items.filter(item => item.preorderId === order.id);
+    return { ...order, balanceDue: order.total - order.deposit, items: orderItems };
+  });
+  return { rows: mapped, total, page, pageSize, hasMore: (page + 1) * pageSize < total };
+}
+
+export async function getPreorder(id: number) {
+  const db = await dbOrThrow();
+  const [order] = await db.select().from(preorders).where(eq(preorders.id, id)).limit(1);
+  if (!order) return null;
+  const items = await db.select().from(preorderItems).where(eq(preorderItems.preorderId, id));
+  return { ...order, balanceDue: order.total - order.deposit, items };
+}
+
+export async function createPreorder(input: {
+  customerName: string;
+  customerPhone: string;
+  expectedDate?: string;
+  deposit: number;
+  notes?: string;
+  staffId?: number;
+  items: { productId: number; quantity: number; unitPrice: number }[];
+}) {
+  if (!input.customerName.trim()) throw new Error("請輸入客人姓名");
+  if (input.customerPhone.trim().length < 6) throw new Error("請輸入有效聯絡電話");
+  if (!input.items.length) throw new Error("預購單至少需要一項商品");
+  if (!Number.isInteger(input.deposit) || input.deposit < 0) throw new Error("訂金必須是 0 或以上的整數");
+  if (input.items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || !Number.isInteger(item.unitPrice) || item.unitPrice < 0)) {
+    throw new Error("商品數量必須為正整數，價格不可為負數");
+  }
+
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const productRows = await tx.select().from(products).where(inArray(products.id, input.items.map(item => item.productId)));
+    const productMap = new Map(productRows.map(product => [product.id, product]));
+    const maxAmount = 2_147_483_647;
+    const itemSnapshots = input.items.map(item => {
+      const product = productMap.get(item.productId);
+      if (!product) throw new Error("預購單含有不存在的商品");
+      if (!product.active) throw new Error(`商品「${product.name}」已下架，無法新增預購`);
+      const lineTotal = item.quantity * item.unitPrice;
+      if (!Number.isSafeInteger(lineTotal) || lineTotal > maxAmount) throw new Error("商品金額超出可記錄範圍");
+      return {
+        productId: product.id,
+        productName: product.name,
+        variantName: product.variantName,
+        sku: product.sku,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        total: lineTotal,
+      };
+    });
+    const total = itemSnapshots.reduce((sum, item) => sum + item.total, 0);
+    if (!Number.isSafeInteger(total) || total > maxAmount) throw new Error("預購單總額超出可記錄範圍");
+    if (input.deposit > total) throw new Error("訂金不可大於預購單總額");
+
+    const orderNo = await nextNumber(tx, "preorder", "YG");
+    const result = await tx.insert(preorders).values({
+      orderNo,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      status: "ordered",
+      total,
+      deposit: input.deposit,
+      expectedDate: input.expectedDate || null,
+      notes: input.notes?.trim() || null,
+      createdBy: input.staffId ?? null,
+    });
+    const id = insertId(result);
+    await tx.insert(preorderItems).values(itemSnapshots.map(item => ({ ...item, preorderId: id })));
+    return { id, orderNo, total, deposit: input.deposit, balanceDue: total - input.deposit };
+  });
+}
+
+export async function updatePreorderStatus(id: number, status: "arrived" | "picked_up" | "cancelled") {
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [order] = await tx.select().from(preorders).where(eq(preorders.id, id)).for("update");
+    if (!order) throw new Error("找不到預購單");
+    if (status === "arrived" && order.status !== "ordered") throw new Error("只有待到貨的預購單可以標記已到貨");
+    if (status === "picked_up" && order.status !== "arrived") throw new Error("請先將預購單標記為已到貨待取");
+    if (status === "cancelled" && order.status !== "ordered" && order.status !== "arrived") throw new Error("只有未完成的預購單可以取消");
+
+    const now = new Date();
+    const changes: Partial<typeof preorders.$inferInsert> = { status };
+    if (status === "arrived") changes.arrivedAt = now;
+    if (status === "picked_up") changes.pickedUpAt = now;
+    if (status === "cancelled") changes.cancelledAt = now;
+    await tx.update(preorders).set(changes).where(eq(preorders.id, id));
+    return { success: true, orderNo: order.orderNo, status };
+  });
 }
 
 /* -------------------------------------------------------------------------- */

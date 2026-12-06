@@ -19,6 +19,7 @@ const Inventory = lazy(() => import("./pages/Inventory"));
 const Customers = lazy(() => import("./pages/Customers"));
 const Suppliers = lazy(() => import("./pages/Suppliers"));
 const Purchases = lazy(() => import("./pages/Purchases"));
+const Preorders = lazy(() => import("./pages/Preorders"));
 const Shifts = lazy(() => import("./pages/Shifts"));
 const Reports = lazy(() => import("./pages/Reports"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -68,6 +69,7 @@ function Router() {
           <Route path="/customers" component={Customers} />
           <Route path="/suppliers" component={Suppliers} />
           <Route path="/purchases" component={Purchases} />
+          <Route path="/preorders" component={Preorders} />
           <Route path="/shifts" component={Shifts} />
           <Route path="/reports" component={Reports} />
           <Route path="/settings" component={Settings} />

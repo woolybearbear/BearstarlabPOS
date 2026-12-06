@@ -10,6 +10,7 @@ export type SaleRow = RouterOutputs["pos"]["sales"]["list"][number];
 export type SaleDetail = NonNullable<RouterOutputs["pos"]["sales"]["get"]>;
 export type SupplierRow = RouterOutputs["pos"]["suppliers"]["list"][number];
 export type PurchaseRow = RouterOutputs["pos"]["purchases"]["list"][number];
+export type PreorderRow = RouterOutputs["pos"]["preorders"]["list"]["rows"][number];
 export type ShiftRow = RouterOutputs["pos"]["shifts"]["list"][number];
 export type CurrentShift = NonNullable<RouterOutputs["pos"]["shifts"]["current"]>;
 export type MovementRow = RouterOutputs["pos"]["inventory"]["movements"][number];

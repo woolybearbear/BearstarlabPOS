@@ -8,6 +8,7 @@
     { "path": "/customers", "title": "會員管理" },
     { "path": "/suppliers", "title": "供應商" },
     { "path": "/purchases", "title": "採購進貨" },
+    { "path": "/preorders", "title": "客人預購單" },
     { "path": "/shifts", "title": "現金班次" },
     { "path": "/reports", "title": "營運報表" },
     { "path": "/settings", "title": "系統設定" }

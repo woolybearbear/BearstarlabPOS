@@ -111,18 +111,18 @@ export function MetricCard({
   );
 }
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+export function StatusBadge({ status, className, label }: { status: string; className?: string; label?: string }) {
   const style =
-    status === "completed" || status === "received" || status === "closed"
+    status === "completed" || status === "received" || status === "closed" || status === "picked_up"
       ? "border-[#CFE0D2] bg-[#EAF4FA] text-[#2C6044]"
-      : status === "partially_refunded" || status === "ordered" || status === "open"
+      : status === "partially_refunded" || status === "ordered" || status === "arrived" || status === "open"
         ? "border-[#F0DFC0] bg-[#FBF1DD] text-[#986A1E]"
         : status === "refunded" || status === "cancelled" || status === "void"
           ? "border-[#EBCFC8] bg-[#F9E7E2] text-[#AD5548]"
           : "border-[#E4DDD1] bg-[#F4EFE7] text-[#776E61]";
   return (
     <Badge variant="outline" className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", style, className)}>
-      {statusLabels[status] ?? status}
+      {label ?? statusLabels[status] ?? status}
     </Badge>
   );
 }

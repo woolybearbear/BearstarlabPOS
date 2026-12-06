@@ -153,6 +153,52 @@ export const purchaseOrderItems = mysqlTable(
   })
 );
 
+export const preorders = mysqlTable(
+  "preorders",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    orderNo: varchar("orderNo", { length: 32 }).notNull(),
+    customerName: varchar("customerName", { length: 80 }).notNull(),
+    customerPhone: varchar("customerPhone", { length: 32 }).notNull(),
+    status: mysqlEnum("status", ["ordered", "arrived", "picked_up", "cancelled"]).default("ordered").notNull(),
+    total: int("total").default(0).notNull(),
+    deposit: int("deposit").default(0).notNull(),
+    expectedDate: varchar("expectedDate", { length: 10 }),
+    arrivedAt: timestamp("arrivedAt"),
+    pickedUpAt: timestamp("pickedUpAt"),
+    cancelledAt: timestamp("cancelledAt"),
+    notes: text("notes"),
+    createdBy: int("createdBy"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => ({
+    orderNoUnique: uniqueIndex("preorders_no_unique").on(table.orderNo),
+    statusIdx: index("preorders_status_idx").on(table.status),
+    phoneIdx: index("preorders_phone_idx").on(table.customerPhone),
+    expectedDateIdx: index("preorders_expected_date_idx").on(table.expectedDate),
+  })
+);
+
+export const preorderItems = mysqlTable(
+  "preorderItems",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    preorderId: int("preorderId").notNull(),
+    productId: int("productId").notNull(),
+    productName: varchar("productName", { length: 160 }).notNull(),
+    variantName: varchar("variantName", { length: 100 }),
+    sku: varchar("sku", { length: 64 }).notNull(),
+    quantity: int("quantity").default(1).notNull(),
+    unitPrice: int("unitPrice").default(0).notNull(),
+    total: int("total").default(0).notNull(),
+  },
+  table => ({
+    preorderIdx: index("preorder_items_preorder_idx").on(table.preorderId),
+    productIdx: index("preorder_items_product_idx").on(table.productId),
+  })
+);
+
 export const sales = mysqlTable(
   "sales",
   {
