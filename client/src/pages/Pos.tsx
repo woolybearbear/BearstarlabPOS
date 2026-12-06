@@ -29,17 +29,6 @@ import { trpc } from "@/lib/trpc";
 import type { CustomerRow, ProductRow, SettingsRow, StaffRow } from "@/lib/api-types";
 import { customerTier, formatMoney, formatTime, paymentLabels } from "@/lib/pos-utils";
 
-type CatalogItem = {
-  id: string;
-  product: ProductRow;
-  variants: ProductRow[];
-  hasVariants: boolean;
-  stock: number;
-  safetyStock: number;
-  minPrice: number;
-  maxPrice: number;
-};
-
 type CartLine = {
   productId: number;
   name: string;
@@ -482,7 +471,6 @@ export default function Pos() {
   const [discountDraft, setDiscountDraft] = useState(0);
   const [lastSale, setLastSale] = useState<(ReceiptSale & { staffName?: string | null }) | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
-  const [selectedVariantGroup, setSelectedVariantGroup] = useState<CatalogItem | null>(null);
   const [heldOpen, setHeldOpen] = useState(false);
   const [heldOrders, setHeldOrders] = useState<HeldOrder[]>(() => readHeldOrders());
 
@@ -525,30 +513,11 @@ export default function Pos() {
     });
   }, [products, search, categoryId]);
 
-  const catalogItems = useMemo<CatalogItem[]>(() => {
+  const catalogProducts = useMemo(() => {
     const matchingGroupIds = new Set(filteredProducts.map(product => product.variantGroupId ?? `product-${product.id}`));
-    const groupProducts = (products ?? []).filter(product => {
+    return (products ?? []).filter(product => {
       const groupId = product.variantGroupId ?? `product-${product.id}`;
       return matchingGroupIds.has(groupId) && (!categoryId || product.categoryId === categoryId);
-    });
-    const groups = new Map<string, ProductRow[]>();
-    for (const product of groupProducts) {
-      const key = product.variantGroupId ?? `product-${product.id}`;
-      groups.set(key, [...(groups.get(key) ?? []), product]);
-    }
-    return [...groups.entries()].map(([id, variants]) => {
-      const product = variants[0];
-      const prices = variants.map(variant => variant.price);
-      return {
-        id,
-        product,
-        variants,
-        hasVariants: Boolean(product.variantGroupId),
-        stock: variants.reduce((sum, variant) => sum + variant.stock, 0),
-        safetyStock: variants.reduce((sum, variant) => sum + variant.safetyStock, 0),
-        minPrice: Math.min(...prices),
-        maxPrice: Math.max(...prices),
-      };
     });
   }, [products, filteredProducts, categoryId]);
 
@@ -858,28 +827,29 @@ export default function Pos() {
             </div>
           ) : filteredProducts.length ? (
             <div className="grid min-h-0 content-start gap-2 overflow-y-auto pb-1 thin-scrollbar sm:grid-cols-2 lg:flex-1 lg:grid-cols-[repeat(auto-fill,minmax(155px,1fr))]">
-              {catalogItems.map(item => {
-                const product = item.product;
-                const out = item.stock <= 0;
+              {catalogProducts.map(product => {
+                const out = product.stock <= 0;
+                const hasVariant = Boolean(product.variantGroupId);
                 return (
                   <button
-                    key={item.id}
-                    onClick={() => item.hasVariants ? setSelectedVariantGroup(item) : addProduct(product)}
+                    key={product.id}
+                    onClick={() => addProduct(product)}
                     disabled={out}
-                    className={`group relative flex min-h-[142px] flex-col rounded-2xl border bg-[#FFFDF8] p-3 text-left transition-all ${
+                    className={`group relative flex min-h-[154px] flex-col rounded-2xl border bg-[#FFFDF8] p-3 text-left transition-all ${
                       out ? "cursor-not-allowed border-[#F5EFE6] opacity-60" : "border-[#E8DDD0] hover:-translate-y-1 hover:border-[#C9BBA8] hover:shadow-[0_18px_35px_-28px_rgba(33,78,59,0.45)]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="max-w-[70%] truncate rounded-full bg-[#EAF4FA] px-2 py-1 text-[9px] font-semibold text-[#5FA0BE]">{product.categoryName}{item.hasVariants ? ` · ${item.variants.length} 種規格` : ""}</span>
-                      <StockBadge stock={item.stock} safetyStock={item.safetyStock} unit={product.unit} />
+                      <span className="max-w-[70%] truncate rounded-full bg-[#EAF4FA] px-2 py-1 text-[9px] font-semibold text-[#5FA0BE]">{product.categoryName}</span>
+                      <StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} />
                     </div>
                     <div className="mt-2 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-[1.45] text-[#5C4A3A]">{product.name}</div>
-                    <div className="mt-1 line-clamp-1 text-[9px] text-[#B0A090]">{item.hasVariants ? item.variants.map(variant => variant.variantName).join(" · ") : product.sku}</div>
+                    <div className="mt-1 min-h-[20px] line-clamp-1 text-[10px] font-semibold text-[#5FA0BE]">{hasVariant ? `規格：${product.variantName}` : product.sku}</div>
+                    {hasVariant && <div className="line-clamp-1 text-[9px] text-[#B0A090]">SKU {product.sku}</div>}
                     <div className="mt-auto flex items-end justify-between pt-3">
                       <div>
-                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{item.minPrice === item.maxPrice ? formatMoney(item.minPrice) : `${formatMoney(item.minPrice)}–${formatMoney(item.maxPrice)}`}</div>
-                        <div className="text-[9px] text-[#B0A090]">{item.hasVariants ? "依規格選擇售價" : `/ ${product.unit}`}</div>
+                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{formatMoney(product.price)}</div>
+                        <div className="text-[9px] text-[#B0A090]">/ {product.unit}</div>
                       </div>
                     </div>
                   </button>
@@ -944,32 +914,6 @@ export default function Pos() {
           </div>
         </SheetContent>
       </Sheet>
-
-      <Dialog open={Boolean(selectedVariantGroup)} onOpenChange={open => !open && setSelectedVariantGroup(null)}>
-        <DialogContent className="max-h-[82vh] overflow-y-auto rounded-2xl border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="font-serif text-xl text-[#5C4A3A]">選擇商品規格</DialogTitle>
-            <DialogDescription>{selectedVariantGroup?.product.name} · 點選要加入購物車的規格</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            {selectedVariantGroup?.variants.map(variant => (
-              <button
-                key={variant.id}
-                disabled={variant.stock <= 0}
-                onClick={() => { addProduct(variant); setSelectedVariantGroup(null); }}
-                className="flex w-full items-center gap-3 rounded-xl border border-[#E8DDD0] px-4 py-3 text-left transition-colors hover:border-[#7BB8D4] hover:bg-[#EAF4FA] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-[#5C4A3A]">{variant.variantName}</span>
-                  <span className="mt-1 block text-[10px] text-[#8B7765]">SKU {variant.sku} · 庫存 {variant.stock} {variant.unit}</span>
-                </span>
-                <span className="font-display text-base font-bold tabular-nums text-[#5FA0BE]">{formatMoney(variant.price)}</span>
-                {variant.stock <= 0 && <span className="text-[10px] text-[#B65749]">缺貨</span>}
-              </button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={customerOpen} onOpenChange={setCustomerOpen}>
         <DialogContent className="max-h-[88vh] overflow-hidden rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-lg">
