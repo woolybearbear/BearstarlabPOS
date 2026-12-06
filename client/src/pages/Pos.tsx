@@ -146,6 +146,7 @@ function CartPanel({
   checkoutPending: boolean;
   shift: { id: number } | null | undefined;
 }) {
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const cash = Number(cashReceived) || 0;
   const change = Math.max(0, cash - totals.total);
   const quickCash = useMemo(
@@ -160,9 +161,13 @@ function CartPanel({
     (paymentMethod !== "cash" || cash >= totals.total) &&
     totals.total >= 0;
 
+  useEffect(() => {
+    if (!cart.length) setCheckoutOpen(false);
+  }, [cart.length]);
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between gap-3 border-b border-[#F5EFE6] px-4 py-3.5">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#F5EFE6] px-4 py-3.5">
         <div className="flex items-center gap-2">
           <div className="grid size-8 place-items-center rounded-xl bg-[#5FA0BE] text-[#FFFDF8]">
             <ShoppingBasket className="size-4" />
@@ -180,40 +185,40 @@ function CartPanel({
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto thin-scrollbar">
-        <div className="border-b border-[#F5EFE6] px-4 py-3">
-          {selectedCustomer ? (
-            <div className="flex items-center gap-3 rounded-2xl bg-[#F5EFE6] p-3">
-              <div className="grid size-9 place-items-center rounded-full bg-[#F2A8BC] text-[11px] font-bold text-[#5C4A3A]">
-                {selectedCustomer.name.slice(0, 2)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-xs font-bold text-[#5C4A3A]">{selectedCustomer.name}</span>
-                  <span className="rounded-full px-1.5 py-0.5 text-[8px] font-bold text-white" style={{ backgroundColor: tier?.color }}>
-                    {tier?.name}
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[10px] text-[#8B7765]">{selectedCustomer.phone} · {selectedCustomer.points} 點</div>
-              </div>
-              <button onClick={onClearCustomer} className="grid size-7 place-items-center rounded-full text-[#B0A090] hover:bg-white">
-                <X className="size-3.5" />
-              </button>
+      <div className="shrink-0 border-b border-[#F5EFE6] px-4 py-2.5">
+        {selectedCustomer ? (
+          <div className="flex items-center gap-3 rounded-2xl bg-[#F5EFE6] p-2.5">
+            <div className="grid size-9 place-items-center rounded-full bg-[#F2A8BC] text-[11px] font-bold text-[#5C4A3A]">
+              {selectedCustomer.name.slice(0, 2)}
             </div>
-          ) : (
-            <button onClick={onChangeCustomer} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#E8DDD0] px-3 py-3 text-left transition-colors hover:bg-[#FBF8F2]">
-              <div className="grid size-9 place-items-center rounded-full bg-[#EAF4FA] text-[#5FA0BE]">
-                <UserRound className="size-4" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="truncate text-xs font-bold text-[#5C4A3A]">{selectedCustomer.name}</span>
+                <span className="rounded-full px-1.5 py-0.5 text-[8px] font-bold text-white" style={{ backgroundColor: tier?.color }}>
+                  {tier?.name}
+                </span>
               </div>
-              <div className="flex-1">
-                <div className="text-xs font-semibold text-[#5C4A3A]">加入會員</div>
-                <div className="mt-0.5 text-[10px] text-[#B0A090]">累積點數與回購紀錄</div>
-              </div>
-              <ChevronRight className="size-4 text-[#B0A090]" />
+              <div className="mt-0.5 text-[10px] text-[#8B7765]">{selectedCustomer.phone} · {selectedCustomer.points} 點</div>
+            </div>
+            <button onClick={onClearCustomer} className="grid size-8 place-items-center rounded-full text-[#B0A090] hover:bg-white">
+              <X className="size-4" />
             </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <button onClick={onChangeCustomer} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#E8DDD0] px-3 py-2.5 text-left transition-colors hover:bg-[#FBF8F2]">
+            <div className="grid size-9 place-items-center rounded-full bg-[#EAF4FA] text-[#5FA0BE]">
+              <UserRound className="size-4" />
+            </div>
+            <div className="flex-1">
+              <div className="text-xs font-semibold text-[#5C4A3A]">加入會員</div>
+              <div className="mt-0.5 text-[10px] text-[#B0A090]">累積點數與回購紀錄</div>
+            </div>
+            <ChevronRight className="size-4 text-[#B0A090]" />
+          </button>
+        )}
+      </div>
 
+      <div className="min-h-0 flex-1 overflow-y-auto thin-scrollbar">
         {cart.length ? (
           <div className="divide-y divide-[#F3EDE3] px-4">
             {cart.map(line => (
@@ -225,18 +230,18 @@ function CartPanel({
                         <div className="line-clamp-2 text-sm font-semibold leading-5 text-[#5C4A3A]">{line.name}</div>
                         <div className="mt-1 text-[11px] text-[#8B7765]">{line.sku} · {formatMoney(line.price)} / {line.unit}</div>
                       </div>
-                      <button onClick={() => onRemove(line.productId)} className="text-[#B0A090] hover:text-[#B65749]">
+                      <button onClick={() => onRemove(line.productId)} aria-label={`移除${line.name}`} className="grid size-9 shrink-0 place-items-center rounded-full text-[#8B7765] hover:bg-[#F9E7E2] hover:text-[#B65749]">
                         <Trash2 className="size-4" />
                       </button>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
                       <div className="flex items-center rounded-full border border-[#E8DDD0] bg-[#FFFDF8]">
-                        <button onClick={() => onQuantity(line.productId, -1)} className="grid size-8 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <Minus className="size-3.5" />
+                        <button onClick={() => onQuantity(line.productId, -1)} aria-label={`減少${line.name}數量`} className="grid size-9 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
+                          <Minus className="size-4" />
                         </button>
-                        <span className="w-7 text-center font-display text-xs font-bold tabular-nums">{line.quantity}</span>
-                        <button onClick={() => onQuantity(line.productId, 1)} className="grid size-8 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <ChevronUp className="size-3.5" />
+                        <span className="w-8 text-center font-display text-sm font-bold tabular-nums">{line.quantity}</span>
+                        <button onClick={() => onQuantity(line.productId, 1)} aria-label={`增加${line.name}數量`} className="grid size-9 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
+                          <ChevronUp className="size-4" />
                         </button>
                       </div>
                       <button
@@ -245,7 +250,7 @@ function CartPanel({
                       >
                         {line.discountAmount > 0 ? `折扣 -${formatMoney(line.discountAmount)}` : "商品折扣"}
                       </button>
-                      <span className="font-display text-sm font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price * line.quantity - line.discountAmount)}</span>
+                      <span className="font-display text-base font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price * line.quantity - line.discountAmount)}</span>
                     </div>
                   </div>
                 </div>
@@ -262,165 +267,194 @@ function CartPanel({
         )}
       </div>
 
-      <div className="max-h-[45%] min-h-0 overflow-y-auto thin-scrollbar border-t border-[#F5EFE6] bg-[#FFFDF8] px-4 py-3 lg:max-h-[50%]">
-        <div className="mb-3 flex items-center gap-2">
-          <Label className="shrink-0 text-[10px] text-[#8B7765]">經手店員</Label>
-          <select
-            value={staffId ?? ""}
-            onChange={event => setStaffId(event.target.value ? Number(event.target.value) : null)}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-[#E8DDD0] bg-white px-2 text-[11px] text-[#5C4A3A] outline-none focus:border-[#5FA0BE]"
-          >
-            <option value="">選擇店員</option>
-            {staff.map(person => (
-              <option key={person.id} value={person.id}>{person.name}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-2 text-[11px]">
-          <div className="flex items-center justify-between text-[#7A6A5A]">
-            <span>小計</span>
-            <span className="font-display tabular-nums">{formatMoney(totals.subtotal)}</span>
+      <div className="shrink-0 border-t border-[#F5EFE6] bg-[#FFFDF8] px-4 py-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-[10px] text-[#8B7765]">{cart.reduce((sum, line) => sum + line.quantity, 0)} 件商品 · 應付總額</div>
           </div>
-          {totals.itemDiscount > 0 && (
-            <div className="flex items-center justify-between text-[#B65749]">
-              <span>商品折扣</span>
-              <span className="font-display tabular-nums">-{formatMoney(totals.itemDiscount)}</span>
+          <span className="font-display text-xl font-extrabold tabular-nums text-[#5FA0BE]">{formatMoney(totals.total)}</span>
+        </div>
+        <Button
+          onClick={() => setCheckoutOpen(true)}
+          disabled={!cart.length}
+          className="h-11 w-full rounded-2xl bg-[#5FA0BE] text-sm font-bold hover:bg-[#5FA0BE] disabled:bg-[#E8DDD0] disabled:text-[#8B7765]"
+        >
+          前往結帳
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+
+      <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
+        <DialogContent className="flex max-h-[90vh] flex-col overflow-hidden rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b border-[#F5EFE6] px-5 py-4 text-left">
+            <DialogTitle className="font-serif text-xl text-[#5C4A3A]">結帳設定</DialogTitle>
+            <DialogDescription>共 {cart.reduce((sum, line) => sum + line.quantity, 0)} 件商品 · 選擇付款方式並確認金額。</DialogDescription>
+          </DialogHeader>
+
+          <div className="min-h-0 overflow-y-auto px-5 py-4 thin-scrollbar">
+            <div className="mb-4 flex items-center gap-2">
+              <Label className="shrink-0 text-xs text-[#8B7765]">經手店員</Label>
+              <select
+                value={staffId ?? ""}
+                onChange={event => setStaffId(event.target.value ? Number(event.target.value) : null)}
+                className="h-10 min-w-0 flex-1 rounded-lg border border-[#E8DDD0] bg-white px-3 text-sm text-[#5C4A3A] outline-none focus:border-[#5FA0BE]"
+              >
+                <option value="">選擇店員</option>
+                {staff.map(person => (
+                  <option key={person.id} value={person.id}>{person.name}</option>
+                ))}
+              </select>
             </div>
-          )}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[#7A6A5A]">整單折扣</span>
-            <div className="flex items-center gap-1">
-              <span className="text-[10px] text-[#B0A090]">NT$</span>
-              <input
-                type="number"
-                min={0}
-                value={orderDiscount || ""}
-                onChange={event => setOrderDiscount(Math.max(0, Math.min(Number(event.target.value) || 0, totals.subtotal - totals.itemDiscount)))}
-                placeholder="0"
-                className="h-7 w-20 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-[11px] tabular-nums outline-none focus:border-[#5FA0BE]"
+
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between text-[#7A6A5A]">
+                <span>小計</span>
+                <span className="font-display tabular-nums">{formatMoney(totals.subtotal)}</span>
+              </div>
+              {totals.itemDiscount > 0 && (
+                <div className="flex items-center justify-between text-[#B65749]">
+                  <span>商品折扣</span>
+                  <span className="font-display tabular-nums">-{formatMoney(totals.itemDiscount)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#7A6A5A]">整單折扣</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-[#B0A090]">NT$</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={orderDiscount || ""}
+                    onChange={event => setOrderDiscount(Math.max(0, Math.min(Number(event.target.value) || 0, totals.subtotal - totals.itemDiscount)))}
+                    placeholder="0"
+                    className="h-9 w-24 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-sm tabular-nums outline-none focus:border-[#5FA0BE]"
+                  />
+                </div>
+              </div>
+              {selectedCustomer && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#7A6A5A]">點數折抵 <span className="text-xs text-[#B0A090]">({selectedCustomer.points} 點可用)</span></span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={selectedCustomer.points}
+                      value={pointsToRedeem || ""}
+                      onChange={event => setPointsToRedeem(Math.max(0, Math.min(Number(event.target.value) || 0, selectedCustomer.points)))}
+                      placeholder="0"
+                      className="h-9 w-24 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-sm tabular-nums outline-none focus:border-[#5FA0BE]"
+                    />
+                    <span className="text-xs text-[#B0A090]">點</span>
+                  </div>
+                </div>
+              )}
+              {totals.pointsDiscount > 0 && (
+                <div className="flex items-center justify-between text-[#986A1E]">
+                  <span>點數折抵金額</span>
+                  <span className="font-display tabular-nums">-{formatMoney(totals.pointsDiscount)}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="my-4 border-t border-dashed border-[#E8DDD0]" />
+            <div className="flex items-end justify-between">
+              <span className="text-sm font-semibold text-[#5C4A3A]">應付總額</span>
+              <span className="font-display text-3xl font-extrabold tracking-[-0.05em] tabular-nums text-[#5FA0BE]">{formatMoney(totals.total)}</span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {(["cash", "linepay", "transfer"] as PaymentMethod[]).map(method => {
+                const Icon = paymentIcon(method);
+                return (
+                  <button
+                    key={method}
+                    onClick={() => {
+                      setPaymentMethod(method);
+                      if (method !== "cash") setCashReceived(String(totals.total));
+                    }}
+                    aria-pressed={paymentMethod === method}
+                    className={`flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-semibold transition-all ${
+                      paymentMethod === method
+                        ? "border-[#5FA0BE] bg-[#EAF4FA] text-[#5FA0BE]"
+                        : "border-[#E8DDD0] text-[#8B7765] hover:bg-[#FBF8F2]"
+                    }`}
+                  >
+                    <Icon className="size-5" strokeWidth={1.8} />
+                    {paymentLabels[method]}
+                  </button>
+                );
+              })}
+            </div>
+
+            {paymentMethod === "linepay" && (
+              <p className="mt-3 text-xs text-[#8B7765]">
+                店家手續費 {(settings?.linePayFeeRateBps ?? 231) / 100}%（由店家負擔，不加到顧客應付金額）
+              </p>
+            )}
+
+            {paymentMethod === "cash" && (
+              <div className="mt-4 rounded-xl bg-[#FBF8F2] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm text-[#7A6A5A]">實收現金</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[#B0A090]">NT$</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={cashReceived}
+                      onChange={event => setCashReceived(event.target.value)}
+                      className="h-10 w-28 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-sm font-semibold tabular-nums outline-none focus:border-[#5FA0BE]"
+                    />
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {quickCash.map(value => (
+                    <button key={value} onClick={() => setCashReceived(String(value))} className="rounded-full border border-[#E8DDD0] bg-white px-3 py-1.5 font-display text-xs font-semibold text-[#5E554A] hover:border-[#5FA0BE]">
+                      {value}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 flex items-center justify-between text-sm">
+                  <span className="text-[#7A6A5A]">找零</span>
+                  <span className="font-display font-bold tabular-nums text-[#5FA0BE]">{formatMoney(change)}</span>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4">
+              <Input
+                value={note}
+                onChange={event => setNote(event.target.value)}
+                placeholder="訂單備註（選填）"
+                className="h-10 rounded-lg border-[#E8DDD0] bg-white text-sm placeholder:text-[#B0A090]"
               />
             </div>
-          </div>
-          {selectedCustomer && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#7A6A5A]">點數折抵 <span className="text-[9px] text-[#B0A090]">({selectedCustomer.points} 點可用)</span></span>
-              <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
-                  max={selectedCustomer.points}
-                  value={pointsToRedeem || ""}
-                  onChange={event => setPointsToRedeem(Math.max(0, Math.min(Number(event.target.value) || 0, selectedCustomer.points)))}
-                  placeholder="0"
-                  className="h-7 w-20 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-[11px] tabular-nums outline-none focus:border-[#5FA0BE]"
-                />
-                <span className="text-[9px] text-[#B0A090]">點</span>
+
+            {!shift && (
+              <div className="mt-3 rounded-xl bg-[#FBF1DD] px-3 py-2 text-xs leading-5 text-[#8C641F]">
+                目前尚未開班，請先到「現金班次」開班，才能完成結帳。
               </div>
-            </div>
-          )}
-          {totals.pointsDiscount > 0 && (
-            <div className="flex items-center justify-between text-[#986A1E]">
-              <span>點數折抵金額</span>
-              <span className="font-display tabular-nums">-{formatMoney(totals.pointsDiscount)}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="my-3 border-t border-dashed border-[#E8DDD0]" />
-        <div className="flex items-end justify-between">
-          <span className="text-xs font-semibold text-[#5C4A3A]">應付總額</span>
-          <span className="font-display text-[28px] font-extrabold tracking-[-0.05em] tabular-nums text-[#5FA0BE]">{formatMoney(totals.total)}</span>
-        </div>
-
-        <div className="mt-3 grid grid-cols-3 gap-1.5">
-          {(["cash", "linepay", "transfer"] as PaymentMethod[]).map(method => {
-            const Icon = paymentIcon(method);
-            return (
-              <button
-                key={method}
-                onClick={() => {
-                  setPaymentMethod(method);
-                  if (method !== "cash") setCashReceived(String(totals.total));
-                }}
-                className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[9px] font-semibold transition-all ${
-                  paymentMethod === method
-                    ? "border-[#5FA0BE] bg-[#EAF4FA] text-[#5FA0BE]"
-                    : "border-[#E8DDD0] text-[#8B7765] hover:bg-[#FBF8F2]"
-                }`}
-              >
-                <Icon className="size-4" strokeWidth={1.8} />
-                {paymentLabels[method]}
-              </button>
-            );
-          })}
-        </div>
-
-        {paymentMethod === "linepay" && (
-          <p className="mt-2 text-[10px] text-[#8B7765]">
-            店家手續費 {(settings?.linePayFeeRateBps ?? 231) / 100}%（由店家負擔，不加到顧客應付金額）
-          </p>
-        )}
-
-        {paymentMethod === "cash" && (
-          <div className="mt-3 rounded-xl bg-[#FBF8F2] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] text-[#7A6A5A]">實收現金</span>
-              <div className="flex items-center gap-1">
-                <span className="text-[10px] text-[#B0A090]">NT$</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={cashReceived}
-                  onChange={event => setCashReceived(event.target.value)}
-                  className="h-8 w-24 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-xs font-semibold tabular-nums outline-none focus:border-[#5FA0BE]"
-                />
-              </div>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {quickCash.map(value => (
-                <button key={value} onClick={() => setCashReceived(String(value))} className="rounded-full border border-[#E8DDD0] bg-white px-2.5 py-1 font-display text-[10px] font-semibold text-[#5E554A] hover:border-[#5FA0BE]">
-                  {value}
-                </button>
-              ))}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-[11px]">
-              <span className="text-[#7A6A5A]">找零</span>
-              <span className="font-display font-bold tabular-nums text-[#5FA0BE]">{formatMoney(change)}</span>
-            </div>
+            )}
           </div>
-        )}
 
-        <div className="mt-3">
-          <Input
-            value={note}
-            onChange={event => setNote(event.target.value)}
-            placeholder="訂單備註（選填）"
-            className="h-8 rounded-lg border-[#E8DDD0] bg-white text-[11px] placeholder:text-[#B0A090]"
-          />
-        </div>
-
-        {!shift && (
-          <div className="mt-3 rounded-xl bg-[#FBF1DD] px-3 py-2 text-[10px] leading-4 text-[#8C641F]">
-            目前尚未開班，請先到「現金班次」開班，才能完成結帳。
+          <div className="shrink-0 border-t border-[#F5EFE6] bg-[#FFFDF8] px-5 py-4">
+            {paymentMethod === "cash" && cash > 0 && cash < totals.total && (
+              <p className="mb-2 text-center text-xs font-medium text-[#B65749]">實收現金還差 {formatMoney(totals.total - cash)}</p>
+            )}
+            {selectedCustomer && totals.pointsEarned > 0 && (
+              <p className="mb-2 text-center text-xs text-[#986A1E]">完成後可為 {selectedCustomer.name} 累積 {totals.pointsEarned} 點</p>
+            )}
+            <Button
+              onClick={onCheckout}
+              disabled={!canCheckout || checkoutPending}
+              className="h-12 w-full rounded-2xl bg-[#5FA0BE] text-sm font-bold shadow-[0_12px_24px_-16px_rgba(33,78,59,0.8)] hover:bg-[#5FA0BE] disabled:bg-[#E8DDD0] disabled:text-[#8B7765]"
+            >
+              {checkoutPending ? "正在完成交易…" : `完成結帳 · ${formatMoney(totals.total)}`}
+              {!checkoutPending && <Check className="size-4" />}
+            </Button>
           </div>
-        )}
-
-        <Button
-          onClick={onCheckout}
-          disabled={!canCheckout || checkoutPending}
-          className="mt-3 h-12 w-full rounded-2xl bg-[#5FA0BE] text-sm font-bold shadow-[0_12px_24px_-16px_rgba(33,78,59,0.8)] hover:bg-[#5FA0BE] disabled:bg-[#E8DDD0] disabled:text-[#8B7765]"
-        >
-          {checkoutPending ? "正在完成交易…" : `完成結帳 · ${formatMoney(totals.total)}`}
-          {!checkoutPending && <Check className="size-4" />}
-        </Button>
-        {paymentMethod === "cash" && cash > 0 && cash < totals.total && (
-          <p className="mt-2 text-center text-[10px] font-medium text-[#B65749]">實收現金還差 {formatMoney(totals.total - cash)}</p>
-        )}
-        {selectedCustomer && totals.pointsEarned > 0 && (
-          <p className="mt-2 text-center text-[10px] text-[#986A1E]">完成後可為 {selectedCustomer.name} 累積 {totals.pointsEarned} 點</p>
-        )}
-      </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
