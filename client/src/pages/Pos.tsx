@@ -842,6 +842,9 @@ export default function Pos() {
                 const prices = group.map(option => option.price);
                 const minPrice = Math.min(...prices);
                 const maxPrice = Math.max(...prices);
+                const priceLabel = minPrice === maxPrice
+                  ? formatMoney(minPrice)
+                  : `NT$${minPrice.toLocaleString("zh-TW")}–${maxPrice.toLocaleString("zh-TW")}`;
                 return (
                   <button
                     key={product.variantGroupId ?? `product-${product.id}`}
@@ -858,12 +861,12 @@ export default function Pos() {
                         {out ? "缺貨" : hasVariants ? `${availableVariants} 款有貨` : `剩 ${product.stock}`}
                       </span>
                     </div>
-                    <div className="mt-2 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-[1.45] text-[#5C4A3A]">{product.name}</div>
-                    <div className="mt-1 min-h-[20px] line-clamp-1 text-[10px] font-semibold text-[#5FA0BE]">{hasVariants ? `${group.length} 種規格 · 點選選擇` : product.sku}</div>
-                    <div className="mt-auto flex items-end justify-between pt-3">
+                    <div className="mt-2 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-[1.4] text-[#5C4A3A]">{product.name}</div>
+                    <div className="mt-1 min-h-[18px] truncate text-[10px] font-semibold leading-[18px] text-[#5FA0BE]">{hasVariants ? `多規格 · ${group.length} 款，點選挑選` : product.sku}</div>
+                    <div className="mt-auto flex items-end justify-between pt-2">
                       <div>
-                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{minPrice === maxPrice ? formatMoney(minPrice) : `${formatMoney(minPrice)}–${formatMoney(maxPrice)}`}</div>
-                        <div className="text-[9px] text-[#B0A090]">/ {product.unit}</div>
+                        <div title={priceLabel} className={`whitespace-nowrap font-display font-extrabold tracking-[-0.03em] leading-tight tabular-nums text-[#5FA0BE] ${hasVariants ? "text-[15px]" : "text-lg"}`}>{priceLabel}</div>
+                        <div className="mt-0.5 text-[9px] leading-none text-[#B0A090]">/ {product.unit}</div>
                       </div>
                     </div>
                   </button>
