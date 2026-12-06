@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardCheck, Download, History, PackageSearch, Search, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, ChevronDown, ChevronRight, ClipboardCheck, Download, History, PackageSearch, Search, SlidersHorizontal } from "lucide-react";
 import { EmptyState, MetricCard, PageHeader, SectionCard, StockBadge } from "@/components/pos/Shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 type InventoryProduct = {
   id: number;
   name: string;
+  variantGroupId?: string | null;
   brand?: string | null;
   sku: string;
   variantName?: string | null;
@@ -142,6 +143,7 @@ export default function Inventory() {
   const [search, setSearch] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
   const [adjustProduct, setAdjustProduct] = useState<InventoryProduct | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [movementSearch, setMovementSearch] = useState("");
 
   const { data, isLoading } = trpc.pos.inventory.overview.useQuery();
@@ -151,11 +153,23 @@ export default function Inventory() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (data?.products ?? []).filter(product => {
-      const termMatch = !term || product.name.toLowerCase().includes(term) || (product.brand ?? "").toLowerCase().includes(term) || product.sku.toLowerCase().includes(term);
+      const termMatch = !term || product.name.toLowerCase().includes(term) || (product.brand ?? "").toLowerCase().includes(term) || (product.variantName ?? "").toLowerCase().includes(term) || product.sku.toLowerCase().includes(term);
       const lowMatch = !lowOnly || product.stock <= product.safetyStock;
       return termMatch && lowMatch;
     });
   }, [data?.products, search, lowOnly]);
+
+  const inventoryGroups = useMemo(() => {
+    const visibleKeys = new Set(filtered.map(product => product.variantGroupId ?? `product-${product.id}`));
+    const groups = new Map<string, InventoryProduct[]>();
+    for (const product of data?.products ?? []) {
+      const key = product.variantGroupId ?? `product-${product.id}`;
+      const rows = groups.get(key) ?? [];
+      rows.push(product);
+      groups.set(key, rows);
+    }
+    return Array.from(groups.entries()).filter(([key]) => visibleKeys.has(key)).map(([key, rows]) => ({ key, rows }));
+  }, [data?.products, filtered]);
 
   const filteredMovements = useMemo(() => {
     const term = movementSearch.trim().toLowerCase();
@@ -264,27 +278,72 @@ export default function Inventory() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(product => (
-                    <tr key={product.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <div>
-                            <div className="max-w-[280px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}{product.variantName ? ` · ${product.variantName}` : ""}</div>
+                  {inventoryGroups.map(({ key, rows }) => {
+                    const product = rows[0];
+                    if (!product.variantGroupId) {
+                      return (
+                        <tr key={product.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
+                          <td className="px-5 py-3">
+                            <div className="max-w-[280px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</div>
                             <div className="mt-0.5 font-display text-[9px] text-[#B0A090]">{product.sku}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{product.categoryName}</td>
-                      <td className="px-3 py-3 text-center"><StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} /></td>
-                      <td className="px-3 py-3 text-center font-display text-xs tabular-nums text-[#8B7765]">{product.safetyStock}</td>
-                      <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#5E554A]">{formatMoney(product.stock * product.cost)}</td>
-                      <td className="px-5 py-3 text-right">
-                        <Button size="sm" variant="outline" className="h-8 rounded-full border-[#E8DDD0] text-[10px]" onClick={() => setAdjustProduct(product)}>
-                          調整庫存
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                          </td>
+                          <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{product.categoryName}</td>
+                          <td className="px-3 py-3 text-center"><StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} /></td>
+                          <td className="px-3 py-3 text-center font-display text-xs tabular-nums text-[#8B7765]">{product.safetyStock}</td>
+                          <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#5E554A]">{formatMoney(product.stock * product.cost)}</td>
+                          <td className="px-5 py-3 text-right">
+                            <Button size="sm" variant="outline" className="h-8 rounded-full border-[#E8DDD0] text-[10px]" onClick={() => setAdjustProduct(product)}>調整庫存</Button>
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    const expanded = Boolean(expandedGroups[key]);
+                    const totalStock = rows.reduce((sum, row) => sum + row.stock, 0);
+                    const totalInventoryCost = rows.reduce((sum, row) => sum + row.stock * row.cost, 0);
+                    return (
+                      <Fragment key={key}>
+                        <tr className="border-b border-[#E8DDD0] bg-[#FBF8F2] hover:bg-[#F5EFE6]">
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <button type="button" onClick={() => setExpandedGroups(current => ({ ...current, [key]: !current[key] }))} className="grid size-7 shrink-0 place-items-center rounded-full text-[#5FA0BE] hover:bg-white" aria-label={expanded ? "收合規格" : "展開規格"}>
+                                {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                              </button>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="max-w-[230px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</span>
+                                  <span className="shrink-0 rounded-full bg-[#EAF4FA] px-2 py-0.5 text-[9px] font-semibold text-[#5FA0BE]">{rows.length} 款規格</span>
+                                </div>
+                                {product.brand && <div className="mt-0.5 max-w-[180px] truncate text-[9px] font-medium text-[#5FA0BE]">品牌：{product.brand}</div>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{product.categoryName}</td>
+                          <td className="px-3 py-3 text-center font-display text-xs font-semibold tabular-nums text-[#5C4A3A]">{formatNumber(totalStock)} {product.unit}</td>
+                          <td className="px-3 py-3 text-center text-[10px] text-[#8B7765]">依規格設定</td>
+                          <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#5E554A]">{formatMoney(totalInventoryCost)}</td>
+                          <td className="px-5 py-3 text-right"><button type="button" onClick={() => setExpandedGroups(current => ({ ...current, [key]: !current[key] }))} className="text-[10px] font-semibold text-[#5FA0BE]">{expanded ? "收合" : "管理規格"}</button></td>
+                        </tr>
+                        {expanded && rows.map(variant => (
+                          <tr key={variant.id} className="border-b border-[#F3EDE3] hover:bg-[#FBF8F2]/60">
+                            <td className="px-5 py-3 pl-12">
+                              <div className="border-l-2 border-[#D8EAF2] pl-3">
+                                <div className="max-w-[250px] truncate text-xs font-semibold text-[#5C4A3A]">{variant.variantName || "未命名規格"}</div>
+                                <div className="mt-0.5 font-display text-[9px] text-[#B0A090]">SKU {variant.sku}</div>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-[11px] text-[#7A6A5A]">{variant.categoryName}</td>
+                            <td className="px-3 py-3 text-center"><StockBadge stock={variant.stock} safetyStock={variant.safetyStock} unit={variant.unit} /></td>
+                            <td className="px-3 py-3 text-center font-display text-xs tabular-nums text-[#8B7765]">{variant.safetyStock}</td>
+                            <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#5E554A]">{formatMoney(variant.stock * variant.cost)}</td>
+                            <td className="px-5 py-3 text-right">
+                              <Button size="sm" variant="outline" className="h-8 rounded-full border-[#E8DDD0] text-[10px]" onClick={() => setAdjustProduct(variant)}>調整庫存</Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
