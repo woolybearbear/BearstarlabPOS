@@ -453,6 +453,7 @@ export default function Pos() {
   const [search, setSearch] = useState("");
   const [barcode, setBarcode] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [variantOptions, setVariantOptions] = useState<ProductRow[] | null>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRow | null>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
   const [customerSearch, setCustomerSearch] = useState("");
@@ -514,13 +515,22 @@ export default function Pos() {
     });
   }, [products, search, categoryId]);
 
-  const catalogProducts = useMemo(() => {
+  const catalogGroups = useMemo(() => {
     const matchingGroupIds = new Set(filteredProducts.map(product => product.variantGroupId ?? `product-${product.id}`));
-    const groupedProducts = (products ?? []).filter(product => {
+    const matchingProducts = (products ?? []).filter(product => {
       const groupId = product.variantGroupId ?? `product-${product.id}`;
       return matchingGroupIds.has(groupId) && (!categoryId || product.categoryId === categoryId);
     });
-    return groupedProducts.sort((a, b) => Number(a.stock <= 0) - Number(b.stock <= 0));
+    const groups = new Map<string, ProductRow[]>();
+    matchingProducts.forEach(product => {
+      const groupId = product.variantGroupId ?? `product-${product.id}`;
+      const group = groups.get(groupId) ?? [];
+      group.push(product);
+      groups.set(groupId, group);
+    });
+    return Array.from(groups.values())
+      .map(group => group.sort((a, b) => Number(a.stock <= 0) - Number(b.stock <= 0)))
+      .sort((a, b) => Number(a.every(product => product.stock <= 0)) - Number(b.every(product => product.stock <= 0)));
   }, [products, filteredProducts, categoryId]);
 
   const subtotal = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
@@ -824,30 +834,35 @@ export default function Pos() {
             </div>
           ) : filteredProducts.length ? (
             <div className="grid min-h-0 content-start gap-2 overflow-y-auto pb-1 thin-scrollbar sm:grid-cols-2 lg:flex-1 lg:grid-cols-[repeat(auto-fill,minmax(155px,1fr))]">
-              {catalogProducts.map(product => {
-                const out = product.stock <= 0;
-                const hasVariant = Boolean(product.variantGroupId);
+              {catalogGroups.map(group => {
+                const product = group[0];
+                const hasVariants = Boolean(product.variantGroupId) && group.length > 1;
+                const out = group.every(option => option.stock <= 0);
+                const availableVariants = group.filter(option => option.stock > 0).length;
+                const prices = group.map(option => option.price);
+                const minPrice = Math.min(...prices);
+                const maxPrice = Math.max(...prices);
                 return (
                   <button
-                    key={product.id}
-                    onClick={() => addProduct(product)}
+                    key={product.variantGroupId ?? `product-${product.id}`}
+                    onClick={() => hasVariants ? setVariantOptions(group) : addProduct(product)}
                     disabled={out}
+                    aria-label={hasVariants ? `選擇${product.name}的規格` : `加入${product.name}`}
                     className={`group relative flex min-h-[154px] flex-col rounded-2xl border bg-[#FFFDF8] p-3 text-left transition-all ${
                       out ? "cursor-not-allowed border-[#F5EFE6] opacity-60" : "border-[#E8DDD0] hover:-translate-y-1 hover:border-[#C9BBA8] hover:shadow-[0_18px_35px_-28px_rgba(33,78,59,0.45)]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="max-w-[70%] truncate rounded-full bg-[#EAF4FA] px-2 py-1 text-[9px] font-semibold text-[#5FA0BE]">{product.categoryName}</span>
-                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none tabular-nums ${out ? "bg-[#F9E7E2] text-[#AD5548]" : product.stock <= product.safetyStock ? "bg-[#FBF1DD] text-[#986A1E]" : "bg-[#EAF4FA] text-[#2C6044]"}`}>
-                        {out ? "缺貨" : `剩 ${product.stock}`}
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none tabular-nums ${out ? "bg-[#F9E7E2] text-[#AD5548]" : "bg-[#EAF4FA] text-[#2C6044]"}`}>
+                        {out ? "缺貨" : hasVariants ? `${availableVariants} 款有貨` : `剩 ${product.stock}`}
                       </span>
                     </div>
                     <div className="mt-2 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-[1.45] text-[#5C4A3A]">{product.name}</div>
-                    <div className="mt-1 min-h-[20px] line-clamp-1 text-[10px] font-semibold text-[#5FA0BE]">{hasVariant ? `規格：${product.variantName}` : product.sku}</div>
-                    {hasVariant && <div className="line-clamp-1 text-[9px] text-[#B0A090]">SKU {product.sku}</div>}
+                    <div className="mt-1 min-h-[20px] line-clamp-1 text-[10px] font-semibold text-[#5FA0BE]">{hasVariants ? `${group.length} 種規格 · 點選選擇` : product.sku}</div>
                     <div className="mt-auto flex items-end justify-between pt-3">
                       <div>
-                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{formatMoney(product.price)}</div>
+                        <div className="font-display text-lg font-extrabold tracking-[-0.03em] tabular-nums text-[#5FA0BE]">{minPrice === maxPrice ? formatMoney(minPrice) : `${formatMoney(minPrice)}–${formatMoney(maxPrice)}`}</div>
                         <div className="text-[9px] text-[#B0A090]">/ {product.unit}</div>
                       </div>
                     </div>
@@ -913,6 +928,38 @@ export default function Pos() {
           </div>
         </SheetContent>
       </Sheet>
+
+      <Dialog open={Boolean(variantOptions)} onOpenChange={open => !open && setVariantOptions(null)}>
+        <DialogContent className="max-h-[82vh] overflow-y-auto rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl text-[#5C4A3A]">{variantOptions?.[0]?.name ?? "選擇規格"}</DialogTitle>
+            <DialogDescription>選擇要加入購物車的規格；各規格價格與庫存分開顯示。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {variantOptions?.map(option => {
+              const unavailable = option.stock <= 0;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  disabled={unavailable}
+                  onClick={() => { addProduct(option); setVariantOptions(null); }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${unavailable ? "cursor-not-allowed border-[#F5EFE6] bg-[#FBF8F2] opacity-60" : "border-[#E8DDD0] bg-white hover:border-[#5FA0BE] hover:bg-[#EAF4FA]/50"}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-[#5C4A3A]">{option.variantName || option.sku}</span>
+                    <span className="mt-0.5 block truncate font-display text-[9px] text-[#B0A090]">SKU {option.sku}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-display text-base font-bold tabular-nums text-[#5FA0BE]">{formatMoney(option.price)}</span>
+                    <span className={`mt-0.5 block text-[10px] ${unavailable ? "text-[#AD5548]" : "text-[#7A6A5A]"}`}>{unavailable ? "缺貨" : `剩 ${option.stock} ${option.unit}`}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={customerOpen} onOpenChange={setCustomerOpen}>
         <DialogContent className="max-h-[88vh] overflow-hidden rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-lg">
