@@ -55,6 +55,7 @@ export const products = mysqlTable(
   {
     id: int("id").autoincrement().primaryKey(),
     name: varchar("name", { length: 160 }).notNull(),
+    brand: varchar("brand", { length: 120 }),
     variantGroupId: varchar("variantGroupId", { length: 36 }),
     variantName: varchar("variantName", { length: 100 }),
     salesType: mysqlEnum("salesType", ["supply", "live_animal"]).default("supply").notNull(),

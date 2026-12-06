@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { Receipt, type ReceiptSale } from "@/components/pos/Receipt";
-import { EmptyState, SectionCard, StockBadge } from "@/components/pos/Shared";
+import { EmptyState, SectionCard } from "@/components/pos/Shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -506,6 +506,7 @@ export default function Pos() {
       const termMatch =
         !term ||
         product.name.toLowerCase().includes(term) ||
+        (product.brand ?? "").toLowerCase().includes(term) ||
         (product.variantName ?? "").toLowerCase().includes(term) ||
         product.sku.toLowerCase().includes(term) ||
         (product.barcode ?? "").toLowerCase().includes(term);
@@ -515,10 +516,11 @@ export default function Pos() {
 
   const catalogProducts = useMemo(() => {
     const matchingGroupIds = new Set(filteredProducts.map(product => product.variantGroupId ?? `product-${product.id}`));
-    return (products ?? []).filter(product => {
+    const groupedProducts = (products ?? []).filter(product => {
       const groupId = product.variantGroupId ?? `product-${product.id}`;
       return matchingGroupIds.has(groupId) && (!categoryId || product.categoryId === categoryId);
     });
+    return groupedProducts.sort((a, b) => Number(a.stock <= 0) - Number(b.stock <= 0));
   }, [products, filteredProducts, categoryId]);
 
   const subtotal = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
@@ -781,7 +783,7 @@ export default function Pos() {
                   <Input
                     value={search}
                     onChange={event => setSearch(event.target.value)}
-                    placeholder="搜尋商品名稱、SKU 或條碼…"
+                    placeholder="搜尋商品、品牌、SKU 或條碼…"
                     className="h-10 rounded-xl border-[#E8DDD0] bg-[#FBF8F2] pl-10 text-sm placeholder:text-[#B0A090] focus-visible:ring-[#5FA0BE]/20"
                   />
                 </div>
@@ -799,22 +801,17 @@ export default function Pos() {
                 </div>
               </div>
 
-              <div className="mt-2 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                <button
-                  onClick={() => setCategoryId(null)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition-colors ${!categoryId ? "bg-[#5FA0BE] text-[#FFFDF8]" : "bg-[#F5EFE6] text-[#7A6A5A] hover:bg-[#EAE2D5]"}`}
+              <div className="mt-2 flex items-center gap-2">
+                <Label htmlFor="pos-category-filter" className="shrink-0 text-[10px] font-semibold text-[#8B7765]">商品分類</Label>
+                <select
+                  id="pos-category-filter"
+                  value={categoryId ?? ""}
+                  onChange={event => setCategoryId(event.target.value ? Number(event.target.value) : null)}
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-[#E8DDD0] bg-[#FFFDF8] px-3 text-xs text-[#5C4A3A] outline-none focus:border-[#5FA0BE]"
                 >
-                  全部商品
-                </button>
-                {categories?.map(category => (
-                  <button
-                    key={category.id}
-                    onClick={() => setCategoryId(categoryId === category.id ? null : category.id)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition-colors ${categoryId === category.id ? "bg-[#5FA0BE] text-[#FFFDF8]" : "bg-[#F5EFE6] text-[#7A6A5A] hover:bg-[#EAE2D5]"}`}
-                  >
-                    {category.name}
-                  </button>
-                ))}
+                  <option value="">全部分類</option>
+                  {categories?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+                </select>
               </div>
             </div>
           </SectionCard>
@@ -841,7 +838,9 @@ export default function Pos() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="max-w-[70%] truncate rounded-full bg-[#EAF4FA] px-2 py-1 text-[9px] font-semibold text-[#5FA0BE]">{product.categoryName}</span>
-                      <StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} />
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none tabular-nums ${out ? "bg-[#F9E7E2] text-[#AD5548]" : product.stock <= product.safetyStock ? "bg-[#FBF1DD] text-[#986A1E]" : "bg-[#EAF4FA] text-[#2C6044]"}`}>
+                        {out ? "缺貨" : `剩 ${product.stock}`}
+                      </span>
                     </div>
                     <div className="mt-2 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-[1.45] text-[#5C4A3A]">{product.name}</div>
                     <div className="mt-1 min-h-[20px] line-clamp-1 text-[10px] font-semibold text-[#5FA0BE]">{hasVariant ? `規格：${product.variantName}` : product.sku}</div>

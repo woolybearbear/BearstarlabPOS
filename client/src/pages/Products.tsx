@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 type ProductDraft = {
   name: string;
+  brand: string;
   sku: string;
   barcode: string;
   categoryId: number | null;
@@ -32,6 +33,7 @@ type ProductDraft = {
 
 const emptyDraft: ProductDraft = {
   name: "",
+  brand: "",
   sku: "",
   barcode: "",
   categoryId: null,
@@ -81,6 +83,7 @@ function ProductDialog({
       product
         ? {
             name: product.name,
+            brand: product.brand ?? "",
             sku: product.sku,
             barcode: product.barcode ?? "",
             categoryId: product.categoryId,
@@ -140,6 +143,7 @@ function ProductDialog({
       if (new Set(barcodeKeys).size !== barcodeKeys.length) return toast.error("每個規格的條碼必須不同");
       createVariantsMutation.mutate({
         name: draft.name,
+        brand: draft.brand.trim() || null,
         categoryId: draft.categoryId,
         salesType: draft.salesType,
         safetyStock: draft.safetyStock,
@@ -156,6 +160,7 @@ function ProductDialog({
       updateMutation.mutate({
         id: product.id,
         name: draft.name,
+        brand: draft.brand.trim() || null,
         sku: draft.sku,
         barcode: draft.barcode || null,
         categoryId: draft.categoryId,
@@ -171,6 +176,7 @@ function ProductDialog({
     } else {
       createMutation.mutate({
         ...draft,
+        brand: draft.brand.trim() || null,
         barcode: draft.barcode || null,
         categoryId: draft.categoryId,
         description: draft.description,
@@ -193,6 +199,10 @@ function ProductDialog({
             <div className="sm:col-span-2">
               <Label>商品名稱 *</Label>
               <Input value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} className="mt-1.5" placeholder="例：天然紙棉墊材 1kg" />
+            </div>
+            <div>
+              <Label>品牌（選填）</Label>
+              <Input value={draft.brand} onChange={event => setDraft({ ...draft, brand: event.target.value })} className="mt-1.5" placeholder="可稍後填寫品牌名稱" />
             </div>
             {!product && (
               <label className="flex items-start gap-2 rounded-xl bg-[#EAF4FA] px-3 py-3 text-[11px] text-[#5C4A3A] sm:col-span-2">
@@ -437,13 +447,14 @@ export default function Products() {
       await downloadXlsx(
         `熊星研所_商品庫存清單_${taipeiDateInput()}.xlsx`,
         "商品庫存",
-        ["商品名稱", "規格", "SKU", "條碼", "分類", "銷售類型", "售價", "成本", "毛利率 (%)", "目前庫存", "安全庫存", "單位", "庫存狀態", "上架狀態"],
+        ["商品名稱", "規格", "SKU", "條碼", "分類", "品牌", "銷售類型", "售價", "成本", "毛利率 (%)", "目前庫存", "安全庫存", "單位", "庫存狀態", "上架狀態"],
         products.map(product => [
           product.name,
           product.variantName ?? "",
           product.sku,
           product.barcode ?? "",
           product.categoryName ?? "未分類",
+          product.brand ?? "",
           product.salesType === "live_animal" ? "活體金絲熊" : "一般用品",
           product.price,
           product.cost,
@@ -491,7 +502,7 @@ export default function Products() {
         <div className="flex flex-col gap-3 border-b border-[#F5EFE6] p-4 sm:p-5 xl:flex-row xl:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#B0A090]" />
-            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋商品、SKU 或條碼…" className="h-10 rounded-xl bg-[#FBF8F2] pl-10" />
+            <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="搜尋商品、品牌、SKU 或條碼…" className="h-10 rounded-xl bg-[#FBF8F2] pl-10" />
           </div>
           <div className="flex flex-wrap gap-2">
             {(["active", "inactive", "all"] as const).map(value => (
@@ -549,6 +560,7 @@ export default function Products() {
                             {product.salesType === "live_animal" && <span className="rounded-full bg-[#F8E5DF] px-1.5 py-0.5 text-[8px] font-medium text-[#B65749]">活體</span>}
                             {!product.active && <span className="rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[8px] text-[#8B7765]">已下架</span>}
                           </div>
+                          {product.brand && <div className="mt-0.5 max-w-[180px] truncate text-[9px] font-medium text-[#5FA0BE]">品牌：{product.brand}</div>}
                           <div
                             className="mt-0.5 max-w-[180px] truncate whitespace-nowrap font-display text-[9px] text-[#B0A090]"
                             title={`${product.sku}${product.barcode ? ` · ${product.barcode}` : ""}`}

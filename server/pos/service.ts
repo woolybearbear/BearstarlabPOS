@@ -204,7 +204,7 @@ export async function listProducts(input: {
   const filters = [];
   if (input.search?.trim()) {
     const term = `%${input.search.trim()}%`;
-    filters.push(or(like(products.name, term), like(products.variantName, term), like(products.sku, term), like(products.barcode, term)));
+    filters.push(or(like(products.name, term), like(products.brand, term), like(products.variantName, term), like(products.sku, term), like(products.barcode, term)));
   }
   if (input.categoryId) filters.push(eq(products.categoryId, input.categoryId));
   if (!input.includeInactive && input.status !== "all" && input.status !== "inactive") {
@@ -286,6 +286,7 @@ export async function createProduct(input: typeof products.$inferInsert) {
 
 export async function createProductVariants(input: {
   name: string;
+  brand?: string | null;
   categoryId?: number | null;
   salesType?: "supply" | "live_animal";
   safetyStock: number;
@@ -302,6 +303,7 @@ export async function createProductVariants(input: {
       for (const variant of input.variants) {
         const result = await tx.insert(products).values({
           name: input.name,
+          brand: input.brand ?? null,
           variantGroupId: groupId,
           variantName: variant.variantName,
           salesType: input.salesType ?? "supply",

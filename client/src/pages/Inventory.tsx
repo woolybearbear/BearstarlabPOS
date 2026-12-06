@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 type InventoryProduct = {
   id: number;
   name: string;
+  brand?: string | null;
   sku: string;
   variantName?: string | null;
   stock: number;
@@ -150,7 +151,7 @@ export default function Inventory() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return (data?.products ?? []).filter(product => {
-      const termMatch = !term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term);
+      const termMatch = !term || product.name.toLowerCase().includes(term) || (product.brand ?? "").toLowerCase().includes(term) || product.sku.toLowerCase().includes(term);
       const lowMatch = !lowOnly || product.stock <= product.safetyStock;
       return termMatch && lowMatch;
     });
@@ -167,12 +168,13 @@ export default function Inventory() {
         await downloadXlsx(
           `熊星研所_庫存總覽_${taipeiDateInput()}.xlsx`,
           "庫存總覽",
-          ["商品", "規格", "SKU", "分類", "目前庫存", "安全庫存", "單位", "庫存成本"],
+          ["商品", "規格", "SKU", "分類", "品牌", "目前庫存", "安全庫存", "單位", "庫存成本"],
           filtered.map(product => [
             product.name,
             product.variantName ?? "",
             product.sku,
             product.categoryName,
+            product.brand ?? "",
             product.stock,
             product.safetyStock,
             product.unit,

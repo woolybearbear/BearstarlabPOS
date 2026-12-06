@@ -8,6 +8,7 @@ const refundMethod = z.enum(["cash", "card", "linepay", "transfer", "store_credi
 
 const productInput = z.object({
   name: z.string().trim().min(1, "請輸入商品名稱").max(160),
+  brand: z.string().trim().max(120).optional().nullable(),
   sku: z.string().trim().min(1, "請輸入 SKU").max(64),
   barcode: z.string().trim().max(64).optional().nullable(),
   categoryId: z.number().int().positive().optional().nullable(),
@@ -148,6 +149,7 @@ export const posRouter = router({
       service.createProduct({
         ...input,
         barcode: input.barcode || null,
+        brand: input.brand || null,
         categoryId: input.categoryId || null,
         description: input.description || null,
         variantName: input.variantName || null,
@@ -157,6 +159,7 @@ export const posRouter = router({
     createVariants: protectedProcedure
       .input(z.object({
         name: z.string().trim().min(1, "請輸入商品名稱").max(160),
+        brand: z.string().trim().max(120).optional().nullable(),
         categoryId: z.number().int().positive().optional().nullable(),
         salesType: z.enum(["supply", "live_animal"]).default("supply"),
         safetyStock: z.number().int().min(0),
@@ -173,6 +176,7 @@ export const posRouter = router({
       }))
       .mutation(({ input }) => service.createProductVariants({
         ...input,
+        brand: input.brand || null,
         categoryId: input.categoryId || null,
         description: input.description || null,
       })),
@@ -183,6 +187,7 @@ export const posRouter = router({
         return service.updateProduct(id, {
           ...values,
           barcode: values.barcode === "" ? null : values.barcode,
+          brand: values.brand === "" ? null : values.brand,
           categoryId: values.categoryId === 0 ? null : values.categoryId,
         });
       }),
