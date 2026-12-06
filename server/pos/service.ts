@@ -341,6 +341,85 @@ export async function createProductVariants(input: {
   }
 }
 
+export async function convertProductToVariants(input: {
+  id: number;
+  name: string;
+  firstVariantName: string;
+  variants: { variantName: string; sku: string; barcode?: string | null; price: number; cost: number; stock: number }[];
+}) {
+  if (!input.name.trim()) throw new Error("請輸入商品名稱");
+  if (!input.firstVariantName.trim()) throw new Error("請填寫第一個規格名稱");
+  if (!input.variants.length || input.variants.length > 29) throw new Error("新增規格數量必須介於 1 至 29 項");
+  if (input.variants.some(variant => !variant.variantName.trim() || !variant.sku.trim())) {
+    throw new Error("規格名稱與 SKU 不可空白");
+  }
+  if (input.variants.some(variant =>
+    [variant.price, variant.cost, variant.stock].some(value => !Number.isInteger(value) || value < 0)
+  )) {
+    throw new Error("價格、成本與庫存必須是非負整數");
+  }
+
+  const db = await dbOrThrow();
+  try {
+    return await db.transaction(async tx => {
+      const [base] = await tx.select().from(products).where(eq(products.id, input.id)).for("update");
+      if (!base) throw new Error("找不到此商品，請重新整理後再試。");
+      if (base.variantGroupId) throw new Error("此商品已是規格商品，無法再次轉換。");
+
+      await ensureProductIdentifiersAvailable(
+        tx as unknown as PosDb,
+        [{ sku: base.sku, barcode: base.barcode }, ...input.variants],
+        base.id,
+      );
+
+      const variantGroupId = randomUUID();
+      await tx.update(products).set({
+        name: input.name.trim(),
+        variantGroupId,
+        variantName: input.firstVariantName.trim(),
+      }).where(eq(products.id, base.id));
+
+      const ids = [base.id];
+      for (const variant of input.variants) {
+        const result = await tx.insert(products).values({
+          name: input.name.trim(),
+          brand: base.brand,
+          variantGroupId,
+          variantName: variant.variantName.trim(),
+          salesType: base.salesType,
+          sku: variant.sku.trim(),
+          barcode: variant.barcode?.trim() || null,
+          categoryId: base.categoryId,
+          price: variant.price,
+          cost: variant.cost,
+          stock: variant.stock,
+          safetyStock: base.safetyStock,
+          unit: base.unit,
+          description: base.description,
+          active: base.active,
+        });
+        const id = insertId(result);
+        ids.push(id);
+        await tx.insert(stockMovements).values({
+          productId: id,
+          type: "initial",
+          quantity: variant.stock,
+          beforeStock: 0,
+          afterStock: variant.stock,
+          reference: "商品規格轉換",
+          note: `轉換商品時建立規格「${variant.variantName.trim()}」的初始庫存`,
+        });
+      }
+      return tx.select().from(products).where(inArray(products.id, ids));
+    });
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code === "ER_DUP_ENTRY") {
+      throw new Error("SKU 或條碼已被使用，請檢查每項規格後重試。");
+    }
+    throw error;
+  }
+}
+
 export async function updateProduct(id: number, input: Partial<typeof products.$inferInsert>) {
   const db = await dbOrThrow();
   const current = await getProduct(id);

@@ -180,6 +180,24 @@ export const posRouter = router({
         categoryId: input.categoryId || null,
         description: input.description || null,
       })),
+    convertToVariants: protectedProcedure
+      .input(z.object({
+        id: z.number().int().positive(),
+        name: z.string().trim().min(1, "請輸入商品名稱").max(160),
+        firstVariantName: z.string().trim().min(1, "請填寫第一個規格名稱").max(100),
+        variants: z.array(z.object({
+          variantName: z.string().trim().min(1, "請填寫規格名稱").max(100),
+          sku: z.string().trim().min(1, "請輸入 SKU").max(64),
+          barcode: z.string().trim().max(64).optional().nullable(),
+          price: z.number().int().min(0),
+          cost: z.number().int().min(0),
+          stock: z.number().int().min(0),
+        })).min(1, "至少需要新增一個規格").max(29, "最多可新增 29 個規格"),
+      }))
+      .mutation(({ input }) => service.convertProductToVariants({
+        ...input,
+        variants: input.variants.map(variant => ({ ...variant, barcode: variant.barcode || null })),
+      })),
     update: protectedProcedure
       .input(productInput.partial().extend({ id: z.number().int().positive() }))
       .mutation(({ input }) => {

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Archive, Boxes, Download, Layers3, Package, PackagePlus, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, Boxes, ChevronDown, ChevronRight, Download, Layers3, Package, PackagePlus, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { PageHeader, SectionCard, StockBadge, MetricCard, EmptyState } from "@/components/pos/Shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -317,6 +317,101 @@ function ProductDialog({
   );
 }
 
+function ConvertProductDialog({ open, onOpenChange, product }: { open: boolean; onOpenChange: (open: boolean) => void; product: ProductRow | null }) {
+  const utils = trpc.useUtils();
+  const [name, setName] = useState("");
+  const [firstVariantName, setFirstVariantName] = useState("");
+  const [variants, setVariants] = useState<VariantDraft[]>([newVariant()]);
+
+  useEffect(() => {
+    if (!open || !product) return;
+    setName(product.name);
+    setFirstVariantName("");
+    setVariants([newVariant()]);
+  }, [open, product]);
+
+  const convertMutation = trpc.pos.products.convertToVariants.useMutation({
+    onSuccess: () => {
+      toast.success("商品已轉成多規格");
+      onOpenChange(false);
+      void utils.pos.products.list.invalidate();
+      void utils.pos.categories.list.invalidate();
+      void utils.pos.dashboard.get.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  function submit() {
+    if (!product) return;
+    if (!name.trim() || !firstVariantName.trim()) return toast.error("請填寫主商品名稱及原商品規格名稱");
+    if (!variants.length || variants.some(variant => !variant.variantName.trim() || !variant.sku.trim())) {
+      return toast.error("請填寫至少一個新增規格的名稱與 SKU");
+    }
+    if (variants.some(variant => variant.price < 0 || variant.cost < 0 || variant.stock < 0)) {
+      return toast.error("價格、成本與庫存不可為負數");
+    }
+    const skuKeys = [product.sku, ...variants.map(variant => variant.sku)].map(value => value.trim().toLowerCase());
+    if (new Set(skuKeys).size !== skuKeys.length) return toast.error("各規格 SKU 必須不同");
+    const barcodeKeys = [product.barcode ?? "", ...variants.map(variant => variant.barcode)].map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (new Set(barcodeKeys).size !== barcodeKeys.length) return toast.error("各規格條碼必須不同");
+
+    convertMutation.mutate({
+      id: product.id,
+      name: name.trim(),
+      firstVariantName: firstVariantName.trim(),
+      variants: variants.map(variant => ({ ...variant, barcode: variant.barcode.trim() || null })),
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] p-0 sm:max-w-2xl thin-scrollbar">
+        <DialogHeader className="border-b border-[#F5EFE6] px-6 pb-4 pt-6">
+          <DialogTitle className="font-serif text-2xl text-[#5C4A3A]">將既有商品轉成多規格</DialogTitle>
+          <DialogDescription>原商品會保留為第一個規格；新增規格會建立獨立 SKU 與庫存，不會改動原商品的價格、成本、庫存或交易紀錄。</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 px-6 py-5">
+          <div>
+            <Label>主商品名稱 *</Label>
+            <Input value={name} onChange={event => setName(event.target.value)} className="mt-1.5" />
+          </div>
+          <div className="rounded-xl border border-[#E8DDD0] bg-[#FBF8F2] p-3">
+            <div className="text-[11px] font-semibold text-[#5C4A3A]">保留原商品為第一個規格</div>
+            <div className="mt-1 text-[10px] text-[#8B7765]">SKU {product?.sku} · 售價 {formatMoney(product?.price ?? 0)} · 成本 {formatMoney(product?.cost ?? 0)} · 庫存 {product?.stock ?? 0} {product?.unit}</div>
+            <Label className="mt-3 block">原商品規格名稱 *</Label>
+            <Input value={firstVariantName} onChange={event => setFirstVariantName(event.target.value)} className="mt-1.5 bg-white" placeholder="例：小包、80ml、原味" />
+          </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div><Label>新增規格 *</Label><p className="mt-0.5 text-[10px] text-[#8B7765]">會沿用原商品的品牌、分類、單位與安全庫存。</p></div>
+              <Button type="button" variant="outline" size="sm" className="h-8 rounded-full" disabled={variants.length >= 29} onClick={() => setVariants(current => [...current, newVariant()])}><Plus className="size-3.5" />新增規格</Button>
+            </div>
+            {variants.map((variant, index) => (
+              <div key={index} className="rounded-xl border border-[#E8DDD0] bg-[#FBF8F2] p-3">
+                <div className="mb-2 flex items-center justify-between"><span className="text-[11px] font-semibold text-[#5FA0BE]">新規格 {index + 1}</span>{variants.length > 1 && <button type="button" onClick={() => setVariants(current => current.filter((_, row) => row !== index))} className="text-[10px] text-[#B65749]">移除</button>}</div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div><Label className="text-[10px]">規格名稱 *</Label><Input value={variant.variantName} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, variantName: event.target.value } : item))} className="mt-1 h-9 bg-white" placeholder="例如：大包／薄荷口味" /></div>
+                  <div><Label className="text-[10px]">SKU *</Label><Input value={variant.sku} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, sku: event.target.value } : item))} className="mt-1 h-9 bg-white font-display" /></div>
+                  <div><Label className="text-[10px]">條碼</Label><Input value={variant.barcode} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, barcode: event.target.value } : item))} className="mt-1 h-9 bg-white font-display" /></div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div><Label className="text-[10px]">售價</Label><Input type="number" min={0} value={variant.price || ""} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, price: Number(event.target.value) || 0 } : item))} className="mt-1 h-9 bg-white px-2 font-display" /></div>
+                    <div><Label className="text-[10px]">成本</Label><Input type="number" min={0} value={variant.cost || ""} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, cost: Number(event.target.value) || 0 } : item))} className="mt-1 h-9 bg-white px-2 font-display" /></div>
+                    <div><Label className="text-[10px]">初始庫存</Label><Input type="number" min={0} value={variant.stock || ""} onChange={event => setVariants(current => current.map((item, row) => row === index ? { ...item, stock: Number(event.target.value) || 0 } : item))} className="mt-1 h-9 bg-white px-2 font-display" /></div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-[#F5EFE6] px-6 py-4">
+          <Button variant="outline" className="rounded-full border-[#E8DDD0]" onClick={() => onOpenChange(false)}>取消</Button>
+          <Button onClick={submit} disabled={convertMutation.isPending} className="rounded-full bg-[#5FA0BE] px-6">{convertMutation.isPending ? "轉換中…" : "確認轉成多規格"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function CategoryDialog({ open, onOpenChange, categories, onDeleted }: { open: boolean; onOpenChange: (open: boolean) => void; categories: CategoryRow[]; onDeleted: (id: number) => void }) {
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
@@ -413,6 +508,8 @@ export default function Products() {
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [deleting, setDeleting] = useState<ProductRow | null>(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [converting, setConverting] = useState<ProductRow | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   const { data: products, isLoading } = trpc.pos.products.list.useQuery({
     search,
@@ -421,6 +518,16 @@ export default function Products() {
     lowStock: lowStock || undefined,
   });
   const { data: categories } = trpc.pos.categories.list.useQuery();
+  const productGroups = useMemo(() => {
+    const groups = new Map<string, ProductRow[]>();
+    for (const product of products ?? []) {
+      const key = product.variantGroupId ?? `product-${product.id}`;
+      const rows = groups.get(key) ?? [];
+      rows.push(product);
+      groups.set(key, rows);
+    }
+    return Array.from(groups.entries()).map(([key, rows]) => ({ key, rows }));
+  }, [products]);
 
   const deleteMutation = trpc.pos.products.delete.useMutation({
     onSuccess: result => {
@@ -476,7 +583,7 @@ export default function Products() {
       <PageHeader
         eyebrow="PRODUCT CATALOG"
         title="店裡的好東西"
-        description="從主食到躲避屋，把每一項商品的價格、成本與庫存放在同一個地方。"
+        description="多規格商品以主商品彙整；展開後可查看並編輯各規格的價格、SKU 與庫存。"
         actions={
           <>
             <Button variant="outline" className="rounded-full border-[#E8DDD0] bg-[#FFFDF8]" onClick={() => setCategoryOpen(true)}>
@@ -550,39 +657,103 @@ export default function Products() {
                 </tr>
               </thead>
               <tbody>
-                {products.map(product => (
-                  <tr key={product.id} className="border-b border-[#F3EDE3] transition-colors hover:bg-[#FBF8F2]/60">
-                    <td className="min-w-[220px] px-5 py-3">
-                      <div className="flex items-center gap-3">
+                {productGroups.map(({ key, rows }) => {
+                  const product = rows[0];
+                  if (product.variantGroupId) {
+                    const expanded = Boolean(expandedGroups[key]);
+                    const priceValues = rows.map(row => row.price);
+                    const costValues = rows.map(row => row.cost);
+                    const minPrice = Math.min(...priceValues);
+                    const maxPrice = Math.max(...priceValues);
+                    const minCost = Math.min(...costValues);
+                    const maxCost = Math.max(...costValues);
+                    const priceLabel = minPrice === maxPrice ? formatMoney(minPrice) : `${formatMoney(minPrice)}–${formatMoney(maxPrice)}`;
+                    const costLabel = minCost === maxCost ? formatMoney(minCost) : `${formatMoney(minCost)}–${formatMoney(maxCost)}`;
+                    const totalStock = rows.reduce((sum, row) => sum + row.stock, 0);
+                    return (
+                      <Fragment key={key}>
+                        <tr className="border-b border-[#E8DDD0] bg-[#FBF8F2] transition-colors hover:bg-[#F5EFE6]">
+                          <td className="min-w-[220px] px-5 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <button type="button" onClick={() => setExpandedGroups(current => ({ ...current, [key]: !current[key] }))} className="grid size-7 shrink-0 place-items-center rounded-full text-[#5FA0BE] hover:bg-white" aria-label={expanded ? "收合規格" : "展開規格"}>
+                                {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                              </button>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="max-w-[230px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</span>
+                                  <span className="shrink-0 rounded-full bg-[#EAF4FA] px-2 py-0.5 text-[9px] font-semibold text-[#5FA0BE]">{rows.length} 款規格</span>
+                                </div>
+                                {product.brand && <div className="mt-0.5 max-w-[180px] truncate text-[9px] font-medium text-[#5FA0BE]">品牌：{product.brand}</div>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3"><span className="rounded-full px-2 py-1 text-[10px] font-medium" style={{ backgroundColor: `${product.categoryColor}18`, color: product.categoryColor }}>{product.categoryName}</span></td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right font-display text-xs font-semibold tabular-nums">{priceLabel}</td>
+                          <td className="whitespace-nowrap px-3 py-3 text-right font-display text-xs tabular-nums text-[#8B7765]">{costLabel}</td>
+                          <td className="px-3 py-3 text-right text-[10px] text-[#8B7765]">依規格</td>
+                          <td className="px-3 py-3 text-center"><span className="font-display text-xs font-semibold tabular-nums text-[#5C4A3A]">{formatNumber(totalStock)} {product.unit}</span></td>
+                          <td className="px-5 py-3 text-right"><button type="button" onClick={() => setExpandedGroups(current => ({ ...current, [key]: !current[key] }))} className="text-[10px] font-semibold text-[#5FA0BE]">{expanded ? "收合" : "管理規格"}</button></td>
+                        </tr>
+                        {expanded && rows.map(variant => (
+                          <tr key={variant.id} className="border-b border-[#F3EDE3] transition-colors hover:bg-[#FBF8F2]/60">
+                            <td className="min-w-[220px] px-5 py-3 pl-12">
+                              <div className="border-l-2 border-[#D8EAF2] pl-3">
+                                <div className="flex items-center gap-2">
+                                  <span className="max-w-[220px] truncate text-xs font-semibold text-[#5C4A3A]">{variant.variantName || "未命名規格"}</span>
+                                  {variant.salesType === "live_animal" && <span className="rounded-full bg-[#F8E5DF] px-1.5 py-0.5 text-[8px] font-medium text-[#B65749]">活體</span>}
+                                  {!variant.active && <span className="rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[8px] text-[#8B7765]">已下架</span>}
+                                </div>
+                                <div className="mt-0.5 max-w-[190px] truncate whitespace-nowrap font-display text-[9px] text-[#B0A090]" title={`${variant.sku}${variant.barcode ? ` · ${variant.barcode}` : ""}`}>
+                                  SKU {variant.sku}{variant.barcode ? ` · ${variant.barcode}` : ""}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3"><span className="rounded-full px-2 py-1 text-[10px] font-medium" style={{ backgroundColor: `${variant.categoryColor}18`, color: variant.categoryColor }}>{variant.categoryName}</span></td>
+                            <td className="px-3 py-3 text-right font-display text-xs font-semibold tabular-nums">{formatMoney(variant.price)}</td>
+                            <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#8B7765]">{formatMoney(variant.cost)}</td>
+                            <td className="px-3 py-3 text-right"><span className={cn("font-display text-xs font-semibold tabular-nums", variant.margin >= 40 ? "text-[#2C6044]" : "text-[#986A1E]")}>{variant.margin}%</span></td>
+                            <td className="px-3 py-3 text-center"><StockBadge stock={variant.stock} safetyStock={variant.safetyStock} unit={variant.unit} /></td>
+                            <td className="px-5 py-3 text-right">
+                              <div className="flex justify-end gap-1">
+                                <button onClick={() => { setEditing(variant); setDialogOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8B7765] hover:bg-[#F5EFE6] hover:text-[#5FA0BE]" aria-label={`編輯${variant.variantName}`} title="編輯規格"><Pencil className="size-3.5" /></button>
+                                <button onClick={() => setDeleting(variant)} className="grid size-8 place-items-center rounded-full text-[#B0A090] hover:bg-[#F9E7E2] hover:text-[#B65749]" aria-label={`刪除${variant.variantName}`} title="刪除規格"><Trash2 className="size-3.5" /></button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  }
+                  return (
+                    <tr key={product.id} className="border-b border-[#F3EDE3] transition-colors hover:bg-[#FBF8F2]/60">
+                      <td className="min-w-[220px] px-5 py-3">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="max-w-[260px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}{product.variantName ? ` · ${product.variantName}` : ""}</span>
+                            <span className="max-w-[260px] truncate text-xs font-semibold text-[#5C4A3A]">{product.name}</span>
                             {product.salesType === "live_animal" && <span className="rounded-full bg-[#F8E5DF] px-1.5 py-0.5 text-[8px] font-medium text-[#B65749]">活體</span>}
                             {!product.active && <span className="rounded-full bg-[#F5EFE6] px-1.5 py-0.5 text-[8px] text-[#8B7765]">已下架</span>}
                           </div>
                           {product.brand && <div className="mt-0.5 max-w-[180px] truncate text-[9px] font-medium text-[#5FA0BE]">品牌：{product.brand}</div>}
-                          <div
-                            className="mt-0.5 max-w-[180px] truncate whitespace-nowrap font-display text-[9px] text-[#B0A090]"
-                            title={`${product.sku}${product.barcode ? ` · ${product.barcode}` : ""}`}
-                          >
+                          <div className="mt-0.5 max-w-[180px] truncate whitespace-nowrap font-display text-[9px] text-[#B0A090]" title={`${product.sku}${product.barcode ? ` · ${product.barcode}` : ""}`}>
                             {product.sku}{product.barcode ? ` · ${product.barcode}` : ""}
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3"><span className="rounded-full px-2 py-1 text-[10px] font-medium" style={{ backgroundColor: `${product.categoryColor}18`, color: product.categoryColor }}>{product.categoryName}</span></td>
-                    <td className="px-3 py-3 text-right font-display text-xs font-semibold tabular-nums">{formatMoney(product.price)}</td>
-                    <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#8B7765]">{formatMoney(product.cost)}</td>
-                    <td className="px-3 py-3 text-right"><span className={cn("font-display text-xs font-semibold tabular-nums", product.margin >= 40 ? "text-[#2C6044]" : "text-[#986A1E]")}>{product.margin}%</span></td>
-                    <td className="px-3 py-3 text-center"><StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} /></td>
-                    <td className="px-5 py-3 text-right">
-                      <div className="flex justify-end gap-1">
-                        <button onClick={() => { setEditing(product); setDialogOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8B7765] hover:bg-[#F5EFE6] hover:text-[#5FA0BE]" aria-label="編輯"><Pencil className="size-3.5" /></button>
-                        <button onClick={() => setDeleting(product)} className="grid size-8 place-items-center rounded-full text-[#B0A090] hover:bg-[#F9E7E2] hover:text-[#B65749]" aria-label="刪除"><Trash2 className="size-3.5" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-3 py-3"><span className="rounded-full px-2 py-1 text-[10px] font-medium" style={{ backgroundColor: `${product.categoryColor}18`, color: product.categoryColor }}>{product.categoryName}</span></td>
+                      <td className="px-3 py-3 text-right font-display text-xs font-semibold tabular-nums">{formatMoney(product.price)}</td>
+                      <td className="px-3 py-3 text-right font-display text-xs tabular-nums text-[#8B7765]">{formatMoney(product.cost)}</td>
+                      <td className="px-3 py-3 text-right"><span className={cn("font-display text-xs font-semibold tabular-nums", product.margin >= 40 ? "text-[#2C6044]" : "text-[#986A1E]")}>{product.margin}%</span></td>
+                      <td className="px-3 py-3 text-center"><StockBadge stock={product.stock} safetyStock={product.safetyStock} unit={product.unit} /></td>
+                      <td className="px-5 py-3 text-right">
+                        <div className="flex justify-end gap-1">
+                          <button onClick={() => setConverting(product)} className="flex h-8 items-center gap-1 rounded-full px-2 text-[#5FA0BE] hover:bg-[#EAF4FA]" aria-label={`將${product.name}轉成多規格`} title="將此單品轉成多規格"><Layers3 className="size-3.5" /><span className="text-[9px] font-semibold">轉規格</span></button>
+                          <button onClick={() => { setEditing(product); setDialogOpen(true); }} className="grid size-8 place-items-center rounded-full text-[#8B7765] hover:bg-[#F5EFE6] hover:text-[#5FA0BE]" aria-label="編輯"><Pencil className="size-3.5" /></button>
+                          <button onClick={() => setDeleting(product)} className="grid size-8 place-items-center rounded-full text-[#B0A090] hover:bg-[#F9E7E2] hover:text-[#B65749]" aria-label="刪除"><Trash2 className="size-3.5" /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -592,6 +763,7 @@ export default function Products() {
       </SectionCard>
 
       <ProductDialog open={dialogOpen} onOpenChange={setDialogOpen} product={editing} categories={categories ?? []} />
+      <ConvertProductDialog open={Boolean(converting)} onOpenChange={open => !open && setConverting(null)} product={converting} />
       <CategoryDialog open={categoryOpen} onOpenChange={setCategoryOpen} categories={categories ?? []} onDeleted={id => setCategoryId(current => current === id ? null : current)} />
 
       <AlertDialog open={Boolean(deleting)} onOpenChange={open => !open && setDeleting(null)}>
