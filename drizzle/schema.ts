@@ -235,6 +235,7 @@ export const saleReturnItems = mysqlTable(
     quantity: int("quantity").default(0).notNull(),
     unitPrice: int("unitPrice").default(0).notNull(),
     total: int("total").default(0).notNull(),
+    restock: boolean("restock").default(true).notNull(),
   },
   table => ({
     returnIdx: index("return_items_return_idx").on(table.returnId),

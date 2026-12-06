@@ -27,12 +27,14 @@ function ReturnDialog({
 }) {
   const utils = trpc.useUtils();
   const [quantities, setQuantities] = useState<Record<number, number>>({});
+  const [restockByItem, setRestockByItem] = useState<Record<number, boolean>>({});
   const [refundMethod, setRefundMethod] = useState<"cash" | "card" | "linepay" | "transfer" | "store_credit">("cash");
   const [reason, setReason] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setQuantities({});
+    setRestockByItem({});
     setReason("");
     setRefundMethod(sale?.paymentMethod ?? "cash");
   }, [open, sale?.id, sale?.paymentMethod]);
@@ -42,6 +44,7 @@ function ReturnDialog({
       toast.success(`退貨 ${result.returnNo} 完成，退款 ${formatMoney(result.total)}`);
       onOpenChange(false);
       setQuantities({});
+      setRestockByItem({});
       setReason("");
       if (sale) void utils.pos.sales.get.invalidate({ id: sale.id });
       void utils.pos.sales.list.invalidate();
@@ -65,7 +68,7 @@ function ReturnDialog({
   function submit() {
     if (!sale) return;
     const items = Object.entries(quantities)
-      .map(([id, quantity]) => ({ saleItemId: Number(id), quantity }))
+      .map(([id, quantity]) => ({ saleItemId: Number(id), quantity, restock: restockByItem[Number(id)] ?? true }))
       .filter(item => item.quantity > 0);
     if (!items.length) return toast.error("請選擇至少一項退貨商品");
     mutation.mutate({ saleId: sale.id, items, refundMethod, reason: reason || undefined, staffId });
@@ -81,30 +84,47 @@ function ReturnDialog({
         {sale && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-[#F5EFE6]">
-              <div className="border-b border-[#F5EFE6] px-4 py-3 text-xs font-semibold text-[#5C4A3A]">選擇退貨商品與數量</div>
-              <div className="divide-y divide-[#F3EDE3] px-4">
-                {sale.items.map(item => {
-                  const remaining = item.quantity - item.returnedQty;
-                  return (
-                    <div key={item.id} className="flex items-center gap-3 py-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[11px] font-medium text-[#5C4A3A]">{item.productName}</div>
-                        <div className="mt-0.5 text-[9px] text-[#B0A090]">購買 {item.quantity} · 已退 {item.returnedQty} · 可退 {remaining}</div>
-                      </div>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={remaining}
-                        value={quantities[item.id] || ""}
-                        onChange={event => setQuantities({ ...quantities, [item.id]: Math.max(0, Math.min(remaining, Number(event.target.value) || 0)) })}
-                        disabled={remaining <= 0}
-                        className="h-8 w-16 text-center font-display text-xs"
-                        placeholder="0"
-                      />
-                      <div className="w-20 text-right font-display text-[11px] font-semibold tabular-nums">{formatMoney(Math.round((item.lineTotal * (quantities[item.id] ?? 0)) / Math.max(1, item.quantity)))}</div>
-                    </div>
-                  );
-                })}
+                  <div className="border-b border-[#F5EFE6] px-4 py-3 text-xs font-semibold text-[#5C4A3A]">選擇退貨商品、數量與庫存處理</div>
+                  <div className="divide-y divide-[#F3EDE3] px-4">
+                    {sale.items.map(item => {
+                      const remaining = item.quantity - item.returnedQty;
+                      const quantity = quantities[item.id] ?? 0;
+                      return (
+                        <div key={item.id} className="py-3">
+                          <div className="flex items-center gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-[11px] font-medium text-[#5C4A3A]">{item.productName}</div>
+                              <div className="mt-0.5 text-[9px] text-[#B0A090]">購買 {item.quantity} · 已退 {item.returnedQty} · 可退 {remaining}</div>
+                            </div>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={remaining}
+                              value={quantities[item.id] || ""}
+                              onChange={event => setQuantities({ ...quantities, [item.id]: Math.max(0, Math.min(remaining, Number(event.target.value) || 0)) })}
+                              disabled={remaining <= 0}
+                              className="h-8 w-16 text-center font-display text-xs"
+                              placeholder="0"
+                            />
+                            <div className="w-20 text-right font-display text-[11px] font-semibold tabular-nums">{formatMoney(Math.round((item.lineTotal * quantity) / Math.max(1, item.quantity)))}</div>
+                          </div>
+                          {quantity > 0 && item.productId != null && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <Label htmlFor={`return-restock-${item.id}`} className="shrink-0 text-[10px] text-[#7A6A5A]">庫存處理</Label>
+                              <select
+                                id={`return-restock-${item.id}`}
+                                value={String(restockByItem[item.id] ?? true)}
+                                onChange={event => setRestockByItem({ ...restockByItem, [item.id]: event.target.value === "true" })}
+                                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-white px-2 text-[11px] text-[#5C4A3A]"
+                              >
+                                <option value="true">良品可再售－回補庫存</option>
+                                <option value="false">瑕疵／報廢－不回補庫存</option>
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
               </div>
             </div>
 
@@ -235,7 +255,14 @@ function SaleDetailSheet({
                     <div className="divide-y divide-[#F5E3DE] px-4">
                       {sale.returns.map(item => (
                         <div key={item.id} className="flex items-center justify-between gap-3 py-3">
-                          <div><div className="font-display text-[11px] font-semibold text-[#5C4A3A]">{item.returnNo}</div><div className="mt-0.5 text-[9px] text-[#B0A090]">{formatDateTime(item.createdAt)} · {paymentLabels[item.refundMethod]}</div></div>
+                          <div>
+                            <div className="font-display text-[11px] font-semibold text-[#5C4A3A]">{item.returnNo}</div>
+                            <div className="mt-0.5 text-[9px] text-[#B0A090]">{formatDateTime(item.createdAt)} · {paymentLabels[item.refundMethod]}</div>
+                            {item.items.map(line => {
+                              const productName = sale.items.find(saleItem => saleItem.id === line.saleItemId)?.productName ?? "退貨商品";
+                              return <div key={line.id} className="mt-0.5 text-[9px] text-[#7A6A5A]">{productName} × {line.quantity} · {line.restock ? "已回補庫存" : "瑕疵／報廢，未回補"}</div>;
+                            })}
+                          </div>
                           <div className="font-display text-xs font-bold tabular-nums text-[#B65749]">-{formatMoney(item.total)}</div>
                         </div>
                       ))}

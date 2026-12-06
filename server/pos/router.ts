@@ -341,7 +341,11 @@ export const posRouter = router({
       .input(
         z.object({
           saleId: z.number().int().positive(),
-          items: z.array(z.object({ saleItemId: z.number().int().positive(), quantity: z.number().int().min(0) })),
+          items: z.array(z.object({
+            saleItemId: z.number().int().positive(),
+            quantity: z.number().int().min(0),
+            restock: z.boolean().default(true),
+          })),
           refundMethod,
           reason: z.string().trim().max(1000).optional(),
           staffId: z.number().int().positive().optional().nullable(),

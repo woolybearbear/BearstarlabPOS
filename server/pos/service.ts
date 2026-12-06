@@ -1059,7 +1059,7 @@ export async function createSale(input: {
 
 export async function createReturn(input: {
   saleId: number;
-  items: { saleItemId: number; quantity: number }[];
+  items: { saleItemId: number; quantity: number; restock?: boolean }[];
   refundMethod: "cash" | "card" | "linepay" | "transfer" | "store_credit";
   reason?: string;
   staffId?: number | null;
@@ -1074,7 +1074,7 @@ export async function createReturn(input: {
     const saleLines = await tx.select().from(saleItems).where(eq(saleItems.saleId, sale.id));
     const lineMap = new Map(saleLines.map(line => [line.id, line]));
     let refundTotal = 0;
-    const normalized: { line: typeof saleItems.$inferSelect; quantity: number; total: number }[] = [];
+    const normalized: { line: typeof saleItems.$inferSelect; quantity: number; total: number; restock: boolean }[] = [];
     for (const item of requested) {
       const line = lineMap.get(item.saleItemId);
       if (!line) throw new Error("退貨商品不屬於這筆交易");
@@ -1083,7 +1083,7 @@ export async function createReturn(input: {
       if (item.quantity > remaining) throw new Error(`「${line.productName}」最多只能再退 ${remaining} 件`);
       const lineRefund = Math.round((line.lineTotal * item.quantity) / line.quantity);
       refundTotal += lineRefund;
-      normalized.push({ line, quantity: item.quantity, total: lineRefund });
+      normalized.push({ line, quantity: item.quantity, total: lineRefund, restock: item.restock ?? true });
     }
     if (refundTotal > sale.total) refundTotal = sale.total;
 
@@ -1106,9 +1106,10 @@ export async function createReturn(input: {
         quantity: item.quantity,
         unitPrice: item.line.unitPrice,
         total: item.total,
+        restock: item.restock,
       });
       await tx.update(saleItems).set({ returnedQty: item.line.returnedQty + item.quantity }).where(eq(saleItems.id, item.line.id));
-      if (item.line.productId) {
+      if (item.line.productId && item.restock) {
         const [product] = await tx.select().from(products).where(eq(products.id, item.line.productId)).for("update");
         if (product) {
           const after = product.stock + item.quantity;
@@ -1335,7 +1336,7 @@ export async function getReports(start: string, end: string) {
   const refunds = returnRows.reduce((sum, row) => sum + row.ret.total, 0);
   const revenue = gross - refunds;
   const cost = saleRows.reduce((sum, row) => sum + row.sale.costTotal, 0);
-  const returnCost = returnItems.reduce((sum, item) => sum + Number(item.cost ?? 0) * item.ret.quantity, 0);
+  const returnCost = returnItems.reduce((sum, item) => sum + (item.ret.restock ? Number(item.cost ?? 0) * item.ret.quantity : 0), 0);
   const netCost = Math.max(0, cost - returnCost);
   const orders = saleRows.length;
   const paymentFees = saleRows.reduce((sum, row) => sum + row.sale.paymentFee, 0);
