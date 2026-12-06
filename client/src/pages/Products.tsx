@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Archive, Boxes, Layers3, Package, PackagePlus, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
+import { AlertTriangle, Archive, Boxes, Download, Layers3, Package, PackagePlus, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { PageHeader, SectionCard, StockBadge, MetricCard, EmptyState } from "@/components/pos/Shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
 import type { CategoryRow, ProductRow } from "@/lib/api-types";
-import { formatMoney, formatNumber } from "@/lib/pos-utils";
+import { downloadXlsx, formatMoney, formatNumber, taipeiDateInput } from "@/lib/pos-utils";
 import { cn } from "@/lib/utils";
 
 type ProductDraft = {
@@ -431,6 +431,35 @@ export default function Products() {
     };
   }, [products]);
 
+  async function exportProducts() {
+    if (!products?.length) return;
+    try {
+      await downloadXlsx(
+        `熊星研所_商品庫存清單_${taipeiDateInput()}.xlsx`,
+        "商品庫存",
+        ["商品名稱", "規格", "SKU", "條碼", "分類", "銷售類型", "售價", "成本", "毛利率 (%)", "目前庫存", "安全庫存", "單位", "庫存狀態", "上架狀態"],
+        products.map(product => [
+          product.name,
+          product.variantName ?? "",
+          product.sku,
+          product.barcode ?? "",
+          product.categoryName ?? "未分類",
+          product.salesType === "live_animal" ? "活體金絲熊" : "一般用品",
+          product.price,
+          product.cost,
+          product.margin,
+          product.stock,
+          product.safetyStock,
+          product.unit,
+          product.stock <= 0 ? "缺貨" : product.stock <= product.safetyStock ? "低庫存" : "庫存足夠",
+          product.active ? "上架中" : "已下架",
+        ]),
+      );
+    } catch {
+      toast.error("Excel 檔案匯出失敗，請稍後再試");
+    }
+  }
+
   return (
     <div className="space-y-5 animate-rise">
       <PageHeader
@@ -473,6 +502,15 @@ export default function Products() {
             <button onClick={() => setLowStock(value => !value)} className={cn("rounded-full px-3.5 py-1.5 text-[11px] font-semibold", lowStock ? "bg-[#F8E5DF] text-[#B65749]" : "bg-[#F5EFE6] text-[#7A6A5A]")}>
               只看低庫存
             </button>
+            <Button
+              variant="outline"
+              className="rounded-full border-[#E8DDD0] bg-[#FFFDF8] text-[11px]"
+              disabled={isLoading || !products?.length}
+              onClick={() => void exportProducts()}
+            >
+              <Download className="size-3.5" />
+              匯出商品 Excel
+            </Button>
           </div>
         </div>
         <div className="flex gap-2 overflow-x-auto px-4 py-3 no-scrollbar sm:px-5">
