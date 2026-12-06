@@ -167,6 +167,26 @@ export async function updateCategory(id: number, input: Partial<typeof categorie
   return row;
 }
 
+export async function deleteCategory(id: number) {
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [category] = await tx.select({ id: categories.id }).from(categories).where(eq(categories.id, id)).limit(1);
+    if (!category) throw new Error("找不到此分類，請重新整理後再試。");
+
+    const [usage] = await tx
+      .select({ count: sql<number>`count(*)` })
+      .from(products)
+      .where(eq(products.categoryId, id));
+    const detachedProductCount = Number(usage?.count ?? 0);
+
+    if (detachedProductCount > 0) {
+      await tx.update(products).set({ categoryId: null }).where(eq(products.categoryId, id));
+    }
+    await tx.delete(categories).where(eq(categories.id, id));
+    return { id, detachedProductCount };
+  });
+}
+
 /* -------------------------------------------------------------------------- */
 /* Products and inventory                                                     */
 /* -------------------------------------------------------------------------- */

@@ -124,6 +124,9 @@ export const posRouter = router({
         const { id, ...values } = input;
         return service.updateCategory(id, values);
       }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(({ input }) => service.deleteCategory(input.id)),
   }),
 
   products: router({

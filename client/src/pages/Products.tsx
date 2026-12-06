@@ -307,10 +307,11 @@ function ProductDialog({
   );
 }
 
-function CategoryDialog({ open, onOpenChange, categories }: { open: boolean; onOpenChange: (open: boolean) => void; categories: CategoryRow[] }) {
+function CategoryDialog({ open, onOpenChange, categories, onDeleted }: { open: boolean; onOpenChange: (open: boolean) => void; categories: CategoryRow[]; onDeleted: (id: number) => void }) {
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
   const [color, setColor] = useState("#5FA0BE");
+  const [deleting, setDeleting] = useState<CategoryRow | null>(null);
   const createMutation = trpc.pos.categories.create.useMutation({
     onSuccess: () => {
       setName("");
@@ -319,32 +320,76 @@ function CategoryDialog({ open, onOpenChange, categories }: { open: boolean; onO
     },
     onError: error => toast.error(error.message),
   });
+  const deleteMutation = trpc.pos.categories.delete.useMutation({
+    onSuccess: result => {
+      onDeleted(result.id);
+      setDeleting(null);
+      toast.success(result.detachedProductCount > 0 ? `分類已刪除，${result.detachedProductCount} 項商品已改為未分類` : "分類已刪除");
+      void utils.pos.categories.list.invalidate();
+      void utils.pos.products.list.invalidate();
+      void utils.pos.dashboard.get.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="font-serif text-2xl">商品分類</DialogTitle>
-          <DialogDescription>讓商品在收銀台上更容易被找到。</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-2">
-          {categories.map(category => (
-            <div key={category.id} className="flex items-center gap-3 rounded-xl border border-[#F5EFE6] px-3 py-2.5">
-              <span className="size-3 rounded-full" style={{ backgroundColor: category.color }} />
-              <span className="flex-1 text-xs font-medium text-[#5C4A3A]">{category.name}</span>
-              <span className="text-[10px] text-[#B0A090]">{category.productCount} 項</span>
-            </div>
-          ))}
-        </div>
-        <div className="rounded-xl bg-[#FBF8F2] p-3">
-          <Label className="text-[11px] text-[#7A6A5A]">新增分類</Label>
-          <div className="mt-2 flex gap-2">
-            <input type="color" value={color} onChange={event => setColor(event.target.value)} className="size-9 rounded-lg border-0 bg-transparent p-0" />
-            <Input value={name} onChange={event => setName(event.target.value)} placeholder="分類名稱" className="h-9 flex-1 bg-white" />
-            <Button size="sm" className="h-9 rounded-lg bg-[#5FA0BE]" disabled={!name.trim() || createMutation.isPending} onClick={() => createMutation.mutate({ name, color })}>新增</Button>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl">商品分類</DialogTitle>
+            <DialogDescription>讓商品在收銀台上更容易被找到。</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[45vh] space-y-2 overflow-y-auto thin-scrollbar">
+            {categories.map(category => (
+              <div key={category.id} className="flex items-center gap-3 rounded-xl border border-[#F5EFE6] px-3 py-2.5">
+                <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: category.color }} />
+                <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#5C4A3A]">{category.name}</span>
+                <span className="shrink-0 text-[10px] text-[#B0A090]">{category.productCount} 項</span>
+                <button
+                  type="button"
+                  onClick={() => setDeleting(category)}
+                  aria-label={`刪除分類 ${category.name}`}
+                  title="刪除分類"
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-[#B0A090] hover:bg-[#F9E7E2] hover:text-[#B65749]"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            ))}
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+          <div className="rounded-xl bg-[#FBF8F2] p-3">
+            <Label className="text-[11px] text-[#7A6A5A]">新增分類</Label>
+            <div className="mt-2 flex gap-2">
+              <input type="color" value={color} onChange={event => setColor(event.target.value)} className="size-9 rounded-lg border-0 bg-transparent p-0" />
+              <Input value={name} onChange={event => setName(event.target.value)} placeholder="分類名稱" className="h-9 flex-1 bg-white" />
+              <Button size="sm" className="h-9 rounded-lg bg-[#5FA0BE]" disabled={!name.trim() || createMutation.isPending} onClick={() => createMutation.mutate({ name, color })}>新增</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={Boolean(deleting)} onOpenChange={value => { if (!value && !deleteMutation.isPending) setDeleting(null); }}>
+        <AlertDialogContent className="rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>確定刪除分類「{deleting?.name}」嗎？</AlertDialogTitle>
+            <AlertDialogDescription>刪除分類不會刪除商品或交易紀錄。所有使用此分類的商品（包含已下架商品）會保留並改為「未分類」，依商品分類統計的報表也會反映為未分類。</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-full" disabled={deleteMutation.isPending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={event => {
+                event.preventDefault();
+                if (deleting) deleteMutation.mutate({ id: deleting.id });
+              }}
+              className="rounded-full bg-[#B65749] hover:bg-[#A34C40]"
+            >
+              {deleteMutation.isPending ? "刪除中…" : "刪除分類"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -497,7 +542,7 @@ export default function Products() {
       </SectionCard>
 
       <ProductDialog open={dialogOpen} onOpenChange={setDialogOpen} product={editing} categories={categories ?? []} />
-      <CategoryDialog open={categoryOpen} onOpenChange={setCategoryOpen} categories={categories ?? []} />
+      <CategoryDialog open={categoryOpen} onOpenChange={setCategoryOpen} categories={categories ?? []} onDeleted={id => setCategoryId(current => current === id ? null : current)} />
 
       <AlertDialog open={Boolean(deleting)} onOpenChange={open => !open && setDeleting(null)}>
         <AlertDialogContent className="rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8]">
