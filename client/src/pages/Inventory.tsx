@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardCheck, History, PackageSearch, Search, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardCheck, Download, History, PackageSearch, Search, SlidersHorizontal } from "lucide-react";
 import { EmptyState, MetricCard, PageHeader, SectionCard, StockBadge } from "@/components/pos/Shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/lib/trpc";
-import { formatDateTime, formatMoney, formatNumber, movementLabels } from "@/lib/pos-utils";
+import { downloadXlsx, formatDateTime, formatMoney, formatNumber, movementLabels, taipeiDateInput } from "@/lib/pos-utils";
 import { cn } from "@/lib/utils";
 
 type InventoryProduct = {
@@ -161,6 +161,47 @@ export default function Inventory() {
     return (movements ?? []).filter(movement => !term || movement.productName.toLowerCase().includes(term) || (movement.reference ?? "").toLowerCase().includes(term));
   }, [movements, movementSearch]);
 
+  async function exportCurrentTab() {
+    try {
+      if (tab === "overview") {
+        await downloadXlsx(
+          `熊星研所_庫存總覽_${taipeiDateInput()}.xlsx`,
+          "庫存總覽",
+          ["商品", "規格", "SKU", "分類", "目前庫存", "安全庫存", "單位", "庫存成本"],
+          filtered.map(product => [
+            product.name,
+            product.variantName ?? "",
+            product.sku,
+            product.categoryName,
+            product.stock,
+            product.safetyStock,
+            product.unit,
+            product.stock * product.cost,
+          ]),
+        );
+      } else {
+        await downloadXlsx(
+          `熊星研所_庫存異動_${taipeiDateInput()}.xlsx`,
+          "庫存異動",
+          ["日期時間", "商品", "異動類型", "數量", "調整前庫存", "調整後庫存", "經手人", "參考單號", "備註"],
+          filteredMovements.map(movement => [
+            formatDateTime(movement.createdAt),
+            movement.productName,
+            movementLabels[movement.type] ?? movement.type,
+            movement.quantity,
+            movement.beforeStock,
+            movement.afterStock,
+            movement.staffName,
+            movement.reference ?? "",
+            movement.note ?? "",
+          ]),
+        );
+      }
+    } catch {
+      toast.error("Excel 檔案匯出失敗，請稍後再試");
+    }
+  }
+
   return (
     <div className="space-y-5 animate-rise">
       <PageHeader
@@ -168,9 +209,19 @@ export default function Inventory() {
         title="庫存，剛剛好就好"
         description="每一包紙棉、每一罐零食都有它的位置。盤點、補貨與報損，都留下清楚的紀錄。"
         actions={
-          <div className="flex rounded-full border border-[#E8DDD0] bg-[#FFFDF8] p-1">
-            <button onClick={() => setTab("overview")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "overview" ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}><Boxes className="size-3.5" />庫存總覽</button>
-            <button onClick={() => setTab("movements")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "movements" ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}><History className="size-3.5" />異動紀錄</button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex rounded-full border border-[#E8DDD0] bg-[#FFFDF8] p-1">
+              <button onClick={() => setTab("overview")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "overview" ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}><Boxes className="size-3.5" />庫存總覽</button>
+              <button onClick={() => setTab("movements")} className={cn("flex items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-semibold", tab === "movements" ? "bg-[#5FA0BE] text-[#FFFDF8]" : "text-[#7A6A5A]")}><History className="size-3.5" />異動紀錄</button>
+            </div>
+            <Button
+              className="rounded-full bg-[#5FA0BE]"
+              disabled={tab === "overview" ? isLoading || filtered.length === 0 : movementsLoading || filteredMovements.length === 0}
+              onClick={() => void exportCurrentTab()}
+            >
+              <Download className="size-4" />
+              匯出 Excel
+            </Button>
           </div>
         }
       />
