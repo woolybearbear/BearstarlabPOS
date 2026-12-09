@@ -259,8 +259,10 @@ function SaleDetailSheet({
                             <div className="font-display text-[11px] font-semibold text-[#5C4A3A]">{item.returnNo}</div>
                             <div className="mt-0.5 text-[9px] text-[#B0A090]">{formatDateTime(item.createdAt)} · {paymentLabels[item.refundMethod]}</div>
                             {item.items.map(line => {
-                              const productName = sale.items.find(saleItem => saleItem.id === line.saleItemId)?.productName ?? "退貨商品";
-                              return <div key={line.id} className="mt-0.5 text-[9px] text-[#7A6A5A]">{productName} × {line.quantity} · {line.restock ? "已回補庫存" : "瑕疵／報廢，未回補"}</div>;
+                              const saleItem = sale.items.find(saleItem => saleItem.id === line.saleItemId);
+                              const productName = saleItem?.productName ?? "退貨商品";
+                              const inventoryNote = saleItem?.productId == null ? "非庫存明細，未變動庫存" : line.restock ? "已回補庫存" : "瑕疵／報廢，未回補";
+                              return <div key={line.id} className="mt-0.5 text-[9px] text-[#7A6A5A]">{productName} × {line.quantity} · {inventoryNote}</div>;
                             })}
                           </div>
                           <div className="font-display text-xs font-bold tabular-nums text-[#B65749]">-{formatMoney(item.total)}</div>

@@ -378,7 +378,11 @@ export const posRouter = router({
                 discountAmount: z.number().int().min(0).optional(),
               })
             )
-            .min(1, "購物車是空的"),
+            .default([]),
+          exchangeDifferences: z.array(z.object({
+            description: z.string().trim().min(1, "請填寫換入商品說明").max(120),
+            amount: z.number().int().min(1, "補差額必須大於 0"),
+          })).max(10).default([]),
           customerId: z.number().int().positive().optional().nullable(),
           staffId: z.number().int().positive().optional().nullable(),
           discountAmount: z.number().int().min(0).optional(),
@@ -386,7 +390,7 @@ export const posRouter = router({
           paymentMethod,
           cashReceived: z.number().int().min(0).optional(),
           note: z.string().trim().max(1000).optional(),
-        })
+        }).refine(input => input.items.length > 0 || input.exchangeDifferences.length > 0, { message: "購物車是空的", path: ["items"] })
       )
       .mutation(({ input }) => service.createSale(input)),
     return: protectedProcedure

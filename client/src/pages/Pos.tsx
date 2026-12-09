@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Landmark,
   Minus,
+  Plus,
   PauseCircle,
   ReceiptText,
   Search,
@@ -39,6 +40,8 @@ type CartLine = {
   stock: number;
   unit: string;
   discountAmount: number;
+  exchangeDifference?: boolean;
+  exchangeDescription?: string;
 };
 
 type HeldOrder = {
@@ -85,6 +88,7 @@ function CartPanel({
   onQuantity,
   onRemove,
   onLineDiscount,
+  onAddExchangeDifference,
   selectedCustomer,
   onChangeCustomer,
   onClearCustomer,
@@ -112,6 +116,7 @@ function CartPanel({
   onQuantity: (productId: number, delta: number) => void;
   onRemove: (productId: number) => void;
   onLineDiscount: (line: CartLine) => void;
+  onAddExchangeDifference: (description: string, amount: number) => void;
   selectedCustomer: CustomerRow | null;
   onChangeCustomer: () => void;
   onClearCustomer: () => void;
@@ -136,8 +141,12 @@ function CartPanel({
   shift: { id: number } | null | undefined;
 }) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [exchangeDialogOpen, setExchangeDialogOpen] = useState(false);
+  const [exchangeDescription, setExchangeDescription] = useState("");
+  const [exchangeAmount, setExchangeAmount] = useState("");
   const cash = Number(cashReceived) || 0;
   const change = Math.max(0, cash - totals.total);
+  const discountableSubtotal = cart.filter(line => !line.exchangeDifference).reduce((sum, line) => sum + line.price * line.quantity, 0);
   const quickCash = useMemo(
     () => [...new Set([totals.total, Math.ceil(totals.total / 100) * 100, 500, 1000, 2000])].filter(value => value >= totals.total).slice(0, 4),
     [totals.total]
@@ -154,6 +163,16 @@ function CartPanel({
     if (!cart.length) setCheckoutOpen(false);
   }, [cart.length]);
 
+  function submitExchangeDifference() {
+    const amount = Number(exchangeAmount);
+    if (!exchangeDescription.trim()) return toast.error("請填寫換入商品說明");
+    if (!Number.isInteger(amount) || amount <= 0) return toast.error("補差額需為大於 0 的整數金額");
+    onAddExchangeDifference(exchangeDescription.trim(), amount);
+    setExchangeDescription("");
+    setExchangeAmount("");
+    setExchangeDialogOpen(false);
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#F5EFE6] px-4 py-3.5">
@@ -166,12 +185,16 @@ function CartPanel({
             <div className="text-[10px] text-[#B0A090]">{cart.reduce((sum, line) => sum + line.quantity, 0)} 件商品</div>
           </div>
         </div>
-        {cart.length > 0 && (
-          <button onClick={onHold} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[10px] font-semibold text-[#8B7765] hover:bg-[#F5EFE6]">
-            <PauseCircle className="size-3.5" />
-            暫存
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setExchangeDialogOpen(true)} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[10px] font-semibold text-[#5FA0BE] hover:bg-[#EAF4FA]">
+            <Plus className="size-3.5" />補差額
           </button>
-        )}
+          {cart.length > 0 && (
+            <button onClick={onHold} className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[10px] font-semibold text-[#8B7765] hover:bg-[#F5EFE6]">
+              <PauseCircle className="size-3.5" />暫存
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="shrink-0 border-b border-[#F5EFE6] px-4 py-2.5">
@@ -217,30 +240,39 @@ function CartPanel({
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="line-clamp-2 text-sm font-semibold leading-5 text-[#5C4A3A]">{line.name}</div>
-                        <div className="mt-1 text-[11px] text-[#8B7765]">{line.sku} · {formatMoney(line.price)} / {line.unit}</div>
+                        <div className="mt-1 text-[11px] text-[#8B7765]">
+                          {line.exchangeDifference ? `換入商品：${line.exchangeDescription}` : `${line.sku} · ${formatMoney(line.price)} / ${line.unit}`}
+                        </div>
                       </div>
                       <button onClick={() => onRemove(line.productId)} aria-label={`移除${line.name}`} className="grid size-9 shrink-0 place-items-center rounded-full text-[#8B7765] hover:bg-[#F9E7E2] hover:text-[#B65749]">
                         <Trash2 className="size-4" />
                       </button>
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center rounded-full border border-[#E8DDD0] bg-[#FFFDF8]">
-                        <button onClick={() => onQuantity(line.productId, -1)} aria-label={`減少${line.name}數量`} className="grid size-9 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <Minus className="size-4" />
-                        </button>
-                        <span className="w-8 text-center font-display text-sm font-bold tabular-nums">{line.quantity}</span>
-                        <button onClick={() => onQuantity(line.productId, 1)} aria-label={`增加${line.name}數量`} className="grid size-9 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
-                          <ChevronUp className="size-4" />
-                        </button>
+                    {line.exchangeDifference ? (
+                      <div className="mt-3 flex items-center justify-between rounded-xl bg-[#EAF4FA] px-3 py-2">
+                        <span className="text-[10px] font-semibold text-[#5FA0BE]">換貨補差額</span>
+                        <span className="font-display text-base font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price)}</span>
                       </div>
-                      <button
-                        onClick={() => onLineDiscount(line)}
-                        className={`rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${line.discountAmount > 0 ? "bg-[#FBF1DD] text-[#986A1E]" : "text-[#B0A090] hover:bg-[#F5EFE6]"}`}
-                      >
-                        {line.discountAmount > 0 ? `折扣 -${formatMoney(line.discountAmount)}` : "商品折扣"}
-                      </button>
-                      <span className="font-display text-base font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price * line.quantity - line.discountAmount)}</span>
-                    </div>
+                    ) : (
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <div className="flex items-center rounded-full border border-[#E8DDD0] bg-[#FFFDF8]">
+                          <button onClick={() => onQuantity(line.productId, -1)} aria-label={`減少${line.name}數量`} className="grid size-9 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
+                            <Minus className="size-4" />
+                          </button>
+                          <span className="w-8 text-center font-display text-sm font-bold tabular-nums">{line.quantity}</span>
+                          <button onClick={() => onQuantity(line.productId, 1)} aria-label={`增加${line.name}數量`} className="grid size-9 place-items-center rounded-full text-[#7A6A5A] hover:bg-[#F5EFE6]">
+                            <ChevronUp className="size-4" />
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => onLineDiscount(line)}
+                          className={`rounded-full px-2.5 py-1.5 text-[10px] font-semibold ${line.discountAmount > 0 ? "bg-[#FBF1DD] text-[#986A1E]" : "text-[#B0A090] hover:bg-[#F5EFE6]"}`}
+                        >
+                          {line.discountAmount > 0 ? `折扣 -${formatMoney(line.discountAmount)}` : "商品折扣"}
+                        </button>
+                        <span className="font-display text-base font-bold tabular-nums text-[#5C4A3A]">{formatMoney(line.price * line.quantity - line.discountAmount)}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -313,8 +345,8 @@ function CartPanel({
                   <input
                     type="number"
                     min={0}
-                    value={orderDiscount || ""}
-                    onChange={event => setOrderDiscount(Math.max(0, Math.min(Number(event.target.value) || 0, totals.subtotal - totals.itemDiscount)))}
+                    value={Math.min(orderDiscount, Math.max(0, discountableSubtotal - totals.itemDiscount)) || ""}
+                    onChange={event => setOrderDiscount(Math.max(0, Math.min(Number(event.target.value) || 0, discountableSubtotal - totals.itemDiscount)))}
                     placeholder="0"
                     className="h-9 w-24 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-sm tabular-nums outline-none focus:border-[#5FA0BE]"
                   />
@@ -444,6 +476,30 @@ function CartPanel({
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={exchangeDialogOpen} onOpenChange={setExchangeDialogOpen}>
+        <DialogContent className="rounded-[24px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-xl text-[#5C4A3A]">換貨補差額</DialogTitle>
+            <DialogDescription>記錄尚未建檔的換入商品與顧客需補繳的差額，不會扣除商品庫存。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="exchange-difference-description" className="text-[11px] text-[#7A6A5A]">換入商品說明</Label>
+              <Input id="exchange-difference-description" value={exchangeDescription} onChange={event => setExchangeDescription(event.target.value)} maxLength={120} placeholder="例如：尚未建檔的外出籠" className="mt-1 h-10 rounded-lg border-[#E8DDD0] bg-white" />
+            </div>
+            <div>
+              <Label htmlFor="exchange-difference-amount" className="text-[11px] text-[#7A6A5A]">顧客補繳差額（NT$）</Label>
+              <Input id="exchange-difference-amount" type="number" min={1} step={1} value={exchangeAmount} onChange={event => setExchangeAmount(event.target.value)} placeholder="輸入差額" className="mt-1 h-10 rounded-lg border-[#E8DDD0] bg-white font-display tabular-nums" />
+            </div>
+          </div>
+          <p className="text-[10px] leading-5 text-[#8B7765]">此明細只記錄差額與商品說明，不新增商品，也不變更新舊商品庫存。</p>
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1 rounded-full" onClick={() => setExchangeDialogOpen(false)}>取消</Button>
+            <Button className="flex-1 rounded-full bg-[#5FA0BE]" onClick={submitExchangeDifference}>加入本筆結帳</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -534,9 +590,10 @@ export default function Pos() {
   }, [products, filteredProducts, categoryId]);
 
   const subtotal = cart.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const discountableSubtotal = cart.filter(line => !line.exchangeDifference).reduce((sum, line) => sum + line.price * line.quantity, 0);
   const itemDiscount = cart.reduce((sum, line) => sum + line.discountAmount, 0);
-  const safeOrderDiscount = Math.max(0, Math.min(orderDiscount, subtotal - itemDiscount));
-  const maxPoints = selectedCustomer ? Math.min(selectedCustomer.points, Math.floor((subtotal - itemDiscount - safeOrderDiscount) / Math.max(1, settings?.pointsValue ?? 1))) : 0;
+  const safeOrderDiscount = Math.max(0, Math.min(orderDiscount, discountableSubtotal - itemDiscount));
+  const maxPoints = selectedCustomer ? Math.min(selectedCustomer.points, Math.floor((discountableSubtotal - itemDiscount - safeOrderDiscount) / Math.max(1, settings?.pointsValue ?? 1))) : 0;
   const safePoints = Math.max(0, Math.min(pointsToRedeem, maxPoints));
   const pointsDiscount = safePoints * (settings?.pointsValue ?? 1);
   const total = Math.max(0, subtotal - itemDiscount - safeOrderDiscount - pointsDiscount);
@@ -587,6 +644,26 @@ export default function Pos() {
       ];
     });
     toast.success(`已加入「${displayName}」`, { duration: 1200 });
+  }
+
+  function addExchangeDifference(description: string, amount: number) {
+    setCart(current => {
+      const nextCustomId = Math.min(0, ...current.map(line => line.productId)) - 1;
+      return [...current, {
+        productId: nextCustomId,
+        name: "換貨補差額",
+        exchangeDifference: true,
+        exchangeDescription: description,
+        sku: "EXCHANGE-DIFF",
+        price: amount,
+        cost: 0,
+        quantity: 1,
+        stock: 1,
+        unit: "筆",
+        discountAmount: 0,
+      }];
+    });
+    toast.success(`已加入換貨補差額 ${formatMoney(amount)}`);
   }
 
   function handleBarcode() {
@@ -671,7 +748,8 @@ export default function Pos() {
       return;
     }
     checkoutMutation.mutate({
-      items: cart.map(line => ({ productId: line.productId, quantity: line.quantity, discountAmount: line.discountAmount })),
+      items: cart.filter(line => !line.exchangeDifference).map(line => ({ productId: line.productId, quantity: line.quantity, discountAmount: line.discountAmount })),
+      exchangeDifferences: cart.filter(line => line.exchangeDifference).map(line => ({ description: line.exchangeDescription ?? "", amount: line.price })),
       customerId: selectedCustomer?.id ?? null,
       staffId,
       discountAmount: safeOrderDiscount,
@@ -740,6 +818,7 @@ export default function Pos() {
     onQuantity: updateQuantity,
     onRemove: removeLine,
     onLineDiscount: openLineDiscount,
+    onAddExchangeDifference: addExchangeDifference,
     selectedCustomer,
     onChangeCustomer: () => setCustomerOpen(true),
     onClearCustomer: () => setSelectedCustomer(null),

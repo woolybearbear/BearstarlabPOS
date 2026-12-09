@@ -31,7 +31,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 
 async function exportReport(data: ReportData) {
   try {
-    const headers = ["單號", "日期", "會員", "店員", "付款方式", "活體金絲熊淨營收", "訂單總額", "付款手續費", "折扣", "點數折抵", "退貨", "狀態"];
+    const headers = ["單號", "日期", "會員", "店員", "付款方式", "活體金絲熊淨營收", "訂單總額", "付款手續費", "折扣", "點數折抵", "退貨", "狀態", "換貨補差額"];
     const rows = data.sales.map(sale => [
       sale.saleNo,
       formatDate(sale.createdAt),
@@ -45,6 +45,7 @@ async function exportReport(data: ReportData) {
       sale.pointsDiscount,
       sale.refundTotal,
       sale.status,
+      sale.exchangeDifferenceAmount,
     ]);
     const currentMonthStart = monthStartInput();
     const selectedMonth = data.range.start.slice(0, 7);

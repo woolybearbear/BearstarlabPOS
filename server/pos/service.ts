@@ -1113,9 +1113,11 @@ export async function getSale(id: number) {
 }
 
 export type CheckoutItemInput = { productId: number; quantity: number; discountAmount?: number };
+export type CheckoutExchangeDifferenceInput = { description: string; amount: number };
 
 export async function createSale(input: {
   items: CheckoutItemInput[];
+  exchangeDifferences?: CheckoutExchangeDifferenceInput[];
   customerId?: number | null;
   staffId?: number | null;
   discountAmount?: number;
@@ -1124,7 +1126,7 @@ export async function createSale(input: {
   cashReceived?: number;
   note?: string;
 }) {
-  if (!input.items.length) throw new Error("購物車是空的");
+  if (!input.items.length && !input.exchangeDifferences?.length) throw new Error("購物車是空的");
   const db = await dbOrThrow();
   return db.transaction(async tx => {
     const settings = await getSettings();
@@ -1132,7 +1134,7 @@ export async function createSale(input: {
     if (!openShift) throw new Error("目前沒有開班，請先到「現金班次」開班再結帳");
 
     const ids = [...new Set(input.items.map(item => item.productId))];
-    const productRows = await tx.select().from(products).where(inArray(products.id, ids)).for("update");
+    const productRows = ids.length ? await tx.select().from(products).where(inArray(products.id, ids)).for("update") : [];
     const productMap = new Map(productRows.map(product => [product.id, product]));
     let subtotal = 0;
     let itemDiscountTotal = 0;
@@ -1153,7 +1155,17 @@ export async function createSale(input: {
       return { product, quantity: item.quantity, discount, gross, lineTotal: gross - discount };
     });
 
-    const orderDiscount = Math.max(0, Math.min(Number(input.discountAmount ?? 0), subtotal - itemDiscountTotal));
+    const exchangeDifferences = (input.exchangeDifferences ?? []).map(item => {
+      const description = String(item.description ?? "").trim();
+      const amount = Number(item.amount);
+      if (!description || description.length > 120) throw new Error("請填寫 120 字以內的換入商品說明");
+      if (!Number.isInteger(amount) || amount <= 0) throw new Error("補差額必須是大於 0 的整數");
+      return { description, amount };
+    });
+    const discountableSubtotal = subtotal;
+    subtotal += exchangeDifferences.reduce((sum, item) => sum + item.amount, 0);
+
+    const orderDiscount = Math.max(0, Math.min(Number(input.discountAmount ?? 0), discountableSubtotal - itemDiscountTotal));
     let customer = null;
     if (input.customerId) {
       [customer] = await tx.select().from(customers).where(eq(customers.id, input.customerId)).for("update");
@@ -1166,7 +1178,7 @@ export async function createSale(input: {
     }
     const pointsDiscount = pointsToRedeem * settings.pointsValue;
     const beforePoints = subtotal - itemDiscountTotal - orderDiscount;
-    if (pointsDiscount > beforePoints) throw new Error("點數折抵不可超過應付金額");
+    if (pointsDiscount > discountableSubtotal - itemDiscountTotal - orderDiscount) throw new Error("點數折抵不可折抵換貨補差額或超過商品應付金額");
     const total = beforePoints - pointsDiscount;
     if (total < 0) throw new Error("折扣後金額不可為負數");
     const paymentFeeRateBps = input.paymentMethod === "linepay" ? settings.linePayFeeRateBps : 0;
@@ -1232,6 +1244,22 @@ export async function createSale(input: {
       });
     }
 
+    for (const difference of exchangeDifferences) {
+      await tx.insert(saleItems).values({
+        saleId,
+        productId: null,
+        salesType: "supply",
+        productName: `換貨補差額：${difference.description}`,
+        sku: "EXCHANGE-DIFF",
+        quantity: 1,
+        returnedQty: 0,
+        unitPrice: difference.amount,
+        unitCost: 0,
+        discountAmount: 0,
+        lineTotal: difference.amount,
+      });
+    }
+
     if (customer) {
       const newPoints = Math.max(0, customer.points - pointsToRedeem + pointsEarned);
       await tx
@@ -1267,13 +1295,22 @@ export async function createSale(input: {
       changeDue,
       paymentMethod: input.paymentMethod,
       customerName: customer?.name ?? null,
-      items: normalized.map(line => ({
-        name: line.product.name,
-        quantity: line.quantity,
-        unitPrice: line.product.price,
-        discountAmount: line.discount,
-        lineTotal: line.lineTotal,
-      })),
+      items: [
+        ...normalized.map(line => ({
+          name: line.product.name,
+          quantity: line.quantity,
+          unitPrice: line.product.price,
+          discountAmount: line.discount,
+          lineTotal: line.lineTotal,
+        })),
+        ...exchangeDifferences.map(difference => ({
+          name: `換貨補差額：${difference.description}`,
+          quantity: 1,
+          unitPrice: difference.amount,
+          discountAmount: 0,
+          lineTotal: difference.amount,
+        })),
+      ],
     };
   });
 }
@@ -1630,6 +1667,13 @@ export async function getReports(start: string, end: string) {
     if (categoryId) categoryMapTotals.set(categoryId, (categoryMapTotals.get(categoryId) ?? 0) - item.ret.total);
   }
 
+  const exchangeDifferenceBySale = new Map<number, number>();
+  for (const item of items) {
+    if (item.productId === null && item.sku === "EXCHANGE-DIFF") {
+      exchangeDifferenceBySale.set(item.saleId, (exchangeDifferenceBySale.get(item.saleId) ?? 0) + item.lineTotal);
+    }
+  }
+
   return {
     range: { start, end },
     metrics: {
@@ -1666,6 +1710,7 @@ export async function getReports(start: string, end: string) {
       refundTotal: returnRows.filter(item => item.ret.saleId === row.sale.id).reduce((sum, item) => sum + item.ret.total, 0),
       supplyAmount: saleTypeRevenueBySale.get(row.sale.id)?.supply ?? 0,
       liveAnimalAmount: saleTypeRevenueBySale.get(row.sale.id)?.liveAnimal ?? 0,
+      exchangeDifferenceAmount: exchangeDifferenceBySale.get(row.sale.id) ?? 0,
     })),
   };
 }
