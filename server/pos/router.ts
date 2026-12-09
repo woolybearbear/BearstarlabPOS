@@ -416,6 +416,14 @@ export const posRouter = router({
         staffId: z.number().int().positive().optional().nullable(),
       }))
       .mutation(({ input }) => service.voidSale({ ...input, staffId: input.staffId ?? undefined })),
+    deleteTest: protectedProcedure
+      .input(z.object({
+        saleId: z.number().int().positive(),
+        reason: z.string().trim().min(1, "請填寫刪除原因").max(1000),
+        confirmUnpaid: z.literal(true),
+        staffId: z.number().int().positive().optional().nullable(),
+      }))
+      .mutation(({ input }) => service.deleteUnpaidSale({ ...input, staffId: input.staffId ?? undefined })),
   }),
 
   reports: router({

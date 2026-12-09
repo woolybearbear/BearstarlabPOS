@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownLeft, Ban, CalendarDays, Eye, Printer, ReceiptText, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownLeft, Ban, CalendarDays, Eye, Printer, ReceiptText, RotateCcw, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { EmptyState, MetricCard, PageHeader, SectionCard, StatusBadge } from "@/components/pos/Shared";
 import { Receipt } from "@/components/pos/Receipt";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,10 @@ import { trpc } from "@/lib/trpc";
 import type { SaleDetail } from "@/lib/api-types";
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatTime, monthStartInput, paymentLabels, paymentShortLabels, taipeiDateInput } from "@/lib/pos-utils";
 import { cn } from "@/lib/utils";
+
+function hasVoidAuditNote(note: string | null | undefined) {
+  return note != null && /(?:^|\n\n)作廢原因：[^\r\n]+\n作廢時間：\d{4}-\d{2}-\d{2}T[^\r\n]+\n作廢店員 ID：(?:\d+|未指定)$/.test(note);
+}
 
 function ReturnDialog({
   sale,
@@ -177,6 +181,9 @@ function SaleDetailSheet({
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState("");
   const [voidConfirmed, setVoidConfirmed] = useState(false);
+  const [deleteTestOpen, setDeleteTestOpen] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const voidMutation = trpc.pos.sales.void.useMutation({
     onSuccess: result => {
@@ -185,6 +192,24 @@ function SaleDetailSheet({
       setVoidReason("");
       setVoidConfirmed(false);
       if (sale) void utils.pos.sales.get.invalidate({ id: sale.id });
+      void utils.pos.sales.list.invalidate();
+      void utils.pos.products.list.invalidate();
+      void utils.pos.inventory.overview.invalidate();
+      void utils.pos.inventory.movements.invalidate();
+      void utils.pos.customers.list.invalidate();
+      void utils.pos.dashboard.get.invalidate();
+      void utils.pos.shifts.current.invalidate();
+      void utils.pos.shifts.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const deleteTestMutation = trpc.pos.sales.deleteTest.useMutation({
+    onSuccess: result => {
+      toast.success(`${result.saleNo} 已永久刪除${result.restockedItems ? `，回補庫存 ${formatNumber(result.restockedItems)} 件` : ""}`);
+      setDeleteTestOpen(false);
+      setDeleteReason("");
+      setDeleteConfirmed(false);
+      onClose();
       void utils.pos.sales.list.invalidate();
       void utils.pos.products.list.invalidate();
       void utils.pos.inventory.overview.invalidate();
@@ -301,6 +326,11 @@ function SaleDetailSheet({
                       <Ban className="size-4" />作廢交易
                     </Button>
                   )}
+                  {(sale.status === "completed" || (sale.status === "void" && hasVoidAuditNote(sale.note))) && sale.returns.length === 0 && (
+                    <Button variant="outline" className="flex-1 rounded-full border-[#EBCFC8] text-[#923F35] hover:bg-[#F9E7E2]" onClick={() => { setDeleteReason(""); setDeleteConfirmed(false); setDeleteTestOpen(true); }}>
+                      <Trash2 className="size-4" />刪除測試單
+                    </Button>
+                  )}
                   <Button
                     className="flex-1 rounded-full bg-[#B65749] hover:bg-[#A34C40]"
                     disabled={sale.status === "refunded" || sale.status === "void"}
@@ -343,6 +373,38 @@ function SaleDetailSheet({
                 onClick={() => sale && voidMutation.mutate({ saleId: sale.id, reason: voidReason.trim(), confirmUnpaid: true, staffId })}
               >
                 {voidMutation.isPending ? "處理中…" : "確認作廢"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteTestOpen} onOpenChange={open => { setDeleteTestOpen(open); if (!open) { setDeleteReason(""); setDeleteConfirmed(false); } }}>
+        <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl text-[#923F35]">永久刪除測試單</DialogTitle>
+            <DialogDescription>{sale?.saleNo} · {formatMoney(sale?.total)}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[#EBCFC8] bg-[#FFF3EF] p-4 text-[11px] leading-5 text-[#923F35]">
+              只用於未收款／測試交易。系統無法自動核驗實際收款，請先確認沒有收到款項。交易單據與商品明細會永久移除、無法復原；庫存回補仍會保留異動紀錄以維持帳目一致。已收款交易請取消並使用退貨退款流程。
+            </div>
+            <div>
+              <Label htmlFor="delete-test-reason">刪除原因（必填）</Label>
+              <Input id="delete-test-reason" value={deleteReason} onChange={event => setDeleteReason(event.target.value)} maxLength={1000} className="mt-1.5" placeholder="例如：未收款測試單、誤建的測試交易…" />
+            </div>
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-[#FBF8F2] p-3 text-[11px] leading-5 text-[#6F5E4D]">
+              <input type="checkbox" checked={deleteConfirmed} onChange={event => setDeleteConfirmed(event.target.checked)} className="mt-1 accent-[#AD5548]" />
+              <span>我確認這是未收款／測試交易、沒有退貨退款，並知悉交易單據與明細將永久刪除。</span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" className="rounded-full" onClick={() => setDeleteTestOpen(false)}>取消</Button>
+              <Button
+                className="rounded-full bg-[#923F35] px-6 hover:bg-[#7E342C]"
+                disabled={!deleteReason.trim() || !deleteConfirmed || deleteTestMutation.isPending || !sale}
+                onClick={() => sale && deleteTestMutation.mutate({ saleId: sale.id, reason: deleteReason.trim(), confirmUnpaid: true, staffId })}
+              >
+                {deleteTestMutation.isPending ? "刪除中…" : "永久刪除交易"}
               </Button>
             </div>
           </div>
