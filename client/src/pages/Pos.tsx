@@ -173,6 +173,15 @@ function CartPanel({
     setExchangeDialogOpen(false);
   }
 
+  function discountForRate(rate: number) {
+    const targetTotalDiscount = Math.round(discountableSubtotal * (1 - rate));
+    return Math.max(0, Math.min(targetTotalDiscount - totals.itemDiscount, discountableSubtotal - totals.itemDiscount));
+  }
+
+  function applyQuickDiscount(rate: number) {
+    setOrderDiscount(discountForRate(rate));
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#F5EFE6] px-4 py-3.5">
@@ -338,19 +347,47 @@ function CartPanel({
                   <span className="font-display tabular-nums">-{formatMoney(totals.itemDiscount)}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[#7A6A5A]">整單折扣</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#B0A090]">NT$</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={Math.min(orderDiscount, Math.max(0, discountableSubtotal - totals.itemDiscount)) || ""}
-                    onChange={event => setOrderDiscount(Math.max(0, Math.min(Number(event.target.value) || 0, discountableSubtotal - totals.itemDiscount)))}
-                    placeholder="0"
-                    className="h-9 w-24 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-sm tabular-nums outline-none focus:border-[#5FA0BE]"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#7A6A5A]">整單折扣</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[#B0A090]">NT$</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={Math.min(orderDiscount, Math.max(0, discountableSubtotal - totals.itemDiscount)) || ""}
+                      onChange={event => setOrderDiscount(Math.max(0, Math.min(Number(event.target.value) || 0, discountableSubtotal - totals.itemDiscount)))}
+                      placeholder="0"
+                      className="h-9 w-24 rounded-md border border-[#E8DDD0] bg-white px-2 text-right font-display text-sm tabular-nums outline-none focus:border-[#5FA0BE]"
+                    />
+                  </div>
                 </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[
+                    { label: "95 折", rate: 0.95 },
+                    { label: "9 折", rate: 0.9 },
+                    { label: "85 折", rate: 0.85 },
+                    { label: "8 折", rate: 0.8 },
+                  ].map(option => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      disabled={discountableSubtotal <= 0}
+                      onClick={() => applyQuickDiscount(option.rate)}
+                      className="h-8 rounded-lg border border-[#CFE0D2] bg-[#EAF4FA] text-[11px] font-semibold text-[#2C6044] transition-colors hover:bg-[#DDEEF5] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setOrderDiscount(0)}
+                    className="h-8 rounded-lg border border-[#E8DDD0] bg-white text-[11px] font-semibold text-[#7A6A5A] transition-colors hover:bg-[#FBF8F2]"
+                  >
+                    清除
+                  </button>
+                </div>
+                <p className="text-[10px] leading-4 text-[#B0A090]">以商品原價計算並扣除商品折扣；若商品折扣已超過此折數，整單不再額外折讓。補差額和點數不計入。</p>
               </div>
               {selectedCustomer && (
                 <div className="flex items-center justify-between gap-3">
