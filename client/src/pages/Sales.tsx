@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownLeft, CalendarDays, Eye, Printer, ReceiptText, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownLeft, Ban, CalendarDays, Eye, Printer, ReceiptText, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { EmptyState, MetricCard, PageHeader, SectionCard, StatusBadge } from "@/components/pos/Shared";
 import { Receipt } from "@/components/pos/Receipt";
 import { Button } from "@/components/ui/button";
@@ -172,8 +172,30 @@ function SaleDetailSheet({
 }) {
   const { data: sale, isLoading } = trpc.pos.sales.get.useQuery({ id: saleId ?? 0 }, { enabled: Boolean(saleId) });
   const { data: settings } = trpc.pos.settings.get.useQuery();
+  const utils = trpc.useUtils();
   const [returnOpen, setReturnOpen] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
+  const [voidReason, setVoidReason] = useState("");
+  const [voidConfirmed, setVoidConfirmed] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const voidMutation = trpc.pos.sales.void.useMutation({
+    onSuccess: result => {
+      toast.success(`${result.saleNo} 已作廢，回補庫存 ${formatNumber(result.restockedItems)} 件`);
+      setVoidOpen(false);
+      setVoidReason("");
+      setVoidConfirmed(false);
+      if (sale) void utils.pos.sales.get.invalidate({ id: sale.id });
+      void utils.pos.sales.list.invalidate();
+      void utils.pos.products.list.invalidate();
+      void utils.pos.inventory.overview.invalidate();
+      void utils.pos.inventory.movements.invalidate();
+      void utils.pos.customers.list.invalidate();
+      void utils.pos.dashboard.get.invalidate();
+      void utils.pos.shifts.current.invalidate();
+      void utils.pos.shifts.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
 
   const receiptSale = sale
     ? {
@@ -274,6 +296,11 @@ function SaleDetailSheet({
 
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" className="flex-1 rounded-full border-[#E8DDD0]" onClick={() => setReceiptOpen(true)}><Printer className="size-4" />列印收據</Button>
+                  {sale.status === "completed" && sale.returns.length === 0 && (
+                    <Button variant="outline" className="flex-1 rounded-full border-[#EBCFC8] text-[#AD5548] hover:bg-[#F9E7E2] hover:text-[#923F35]" onClick={() => { setVoidReason(""); setVoidConfirmed(false); setVoidOpen(true); }}>
+                      <Ban className="size-4" />作廢交易
+                    </Button>
+                  )}
                   <Button
                     className="flex-1 rounded-full bg-[#B65749] hover:bg-[#A34C40]"
                     disabled={sale.status === "refunded" || sale.status === "void"}
@@ -289,6 +316,38 @@ function SaleDetailSheet({
       </Sheet>
 
       <ReturnDialog sale={sale} open={returnOpen} onOpenChange={setReturnOpen} staffId={staffId} />
+
+      <Dialog open={voidOpen} onOpenChange={open => { setVoidOpen(open); if (!open) { setVoidReason(""); setVoidConfirmed(false); } }}>
+        <DialogContent className="rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif text-2xl text-[#AD5548]">作廢交易</DialogTitle>
+            <DialogDescription>{sale?.saleNo} · {formatMoney(sale?.total)}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-[#EBCFC8] bg-[#FFF3EF] p-4 text-[11px] leading-5 text-[#923F35]">
+              作廢會保留交易單據與原因紀錄、回補庫存、沖回會員消費與可用點數，並從營收統計排除。若這筆交易已實際收款，請取消作廢並使用退貨退款流程。
+            </div>
+            <div>
+              <Label htmlFor="void-reason">作廢原因（必填）</Label>
+              <Input id="void-reason" value={voidReason} onChange={event => setVoidReason(event.target.value)} maxLength={1000} className="mt-1.5" placeholder="例如：測試訂單、誤按結帳…" />
+            </div>
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-[#FBF8F2] p-3 text-[11px] leading-5 text-[#6F5E4D]">
+              <input type="checkbox" checked={voidConfirmed} onChange={event => setVoidConfirmed(event.target.checked)} className="mt-1 accent-[#AD5548]" />
+              <span>我確認這筆交易尚未實際收款，且沒有辦理過退貨。</span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" className="rounded-full" onClick={() => setVoidOpen(false)}>取消</Button>
+              <Button
+                className="rounded-full bg-[#B65749] px-6 hover:bg-[#A34C40]"
+                disabled={!voidReason.trim() || !voidConfirmed || voidMutation.isPending || !sale}
+                onClick={() => sale && voidMutation.mutate({ saleId: sale.id, reason: voidReason.trim(), confirmUnpaid: true, staffId })}
+              >
+                {voidMutation.isPending ? "處理中…" : "確認作廢"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={receiptOpen} onOpenChange={setReceiptOpen}>
         <DialogContent className="max-h-[94vh] overflow-y-auto rounded-[26px] border-[#E8DDD0] bg-[#FFFDF8] p-4 thin-scrollbar sm:max-w-md">
@@ -317,7 +376,7 @@ export default function Sales() {
   const { data: sales, isLoading } = trpc.pos.sales.list.useQuery({ start, end, search, paymentMethod, status, limit: 200 });
 
   const stats = useMemo(() => {
-    const rows = sales ?? [];
+    const rows = (sales ?? []).filter(sale => sale.status !== "void");
     const revenue = rows.reduce((sum, sale) => sum + sale.total - sale.refundTotal, 0);
     const refunds = rows.reduce((sum, sale) => sum + sale.refundTotal, 0);
     return { revenue, refunds, count: rows.length, average: rows.length ? Math.round(revenue / rows.length) : 0 };
@@ -359,6 +418,7 @@ export default function Sales() {
             <option value="completed">已完成</option>
             <option value="partially_refunded">部分退貨</option>
             <option value="refunded">已退貨</option>
+            <option value="void">已作廢</option>
           </select>
         </div>
 

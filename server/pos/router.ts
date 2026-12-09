@@ -408,6 +408,14 @@ export const posRouter = router({
         })
       )
       .mutation(({ input }) => service.createReturn({ ...input, staffId: input.staffId ?? undefined })),
+    void: protectedProcedure
+      .input(z.object({
+        saleId: z.number().int().positive(),
+        reason: z.string().trim().min(1, "請填寫作廢原因").max(1000),
+        confirmUnpaid: z.literal(true),
+        staffId: z.number().int().positive().optional().nullable(),
+      }))
+      .mutation(({ input }) => service.voidSale({ ...input, staffId: input.staffId ?? undefined })),
   }),
 
   reports: router({

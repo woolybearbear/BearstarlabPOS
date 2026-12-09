@@ -1415,6 +1415,115 @@ export async function createReturn(input: {
   });
 }
 
+export async function voidSale(input: { saleId: number; reason: string; confirmUnpaid: true; staffId?: number }) {
+  const reason = input.reason.trim().replace(/[\r\n]+/g, " ");
+  if (!reason) throw new Error("請填寫作廢原因");
+  if (reason.length > 1000) throw new Error("作廢原因不可超過 1000 字");
+  if (input.confirmUnpaid !== true) throw new Error("請確認這筆交易尚未實際收款");
+
+  const db = await dbOrThrow();
+  return db.transaction(async tx => {
+    const [sale] = await tx.select().from(sales).where(eq(sales.id, input.saleId)).for("update");
+    if (!sale) throw new Error("找不到這筆交易");
+    if (sale.status !== "completed") throw new Error("只有未退貨的已完成交易可以作廢；已退貨或已作廢交易不可再次作廢");
+
+    const [existingReturn] = await tx.select({ id: saleReturns.id }).from(saleReturns).where(eq(saleReturns.saleId, sale.id)).limit(1);
+    if (existingReturn) throw new Error("這筆交易已有退貨紀錄，請使用退貨退款流程處理");
+
+    const lines = await tx.select().from(saleItems).where(eq(saleItems.saleId, sale.id)).orderBy(asc(saleItems.id));
+    if (lines.some(line => line.returnedQty > 0)) throw new Error("這筆交易已有退貨數量，無法作廢");
+
+    const voidedAt = new Date();
+    const auditNote = `作廢原因：${reason}\n作廢時間：${voidedAt.toISOString()}\n作廢店員 ID：${input.staffId ?? sale.staffId ?? "未指定"}`;
+    await tx.update(sales).set({ status: "void", note: sale.note ? `${sale.note}\n\n${auditNote}` : auditNote }).where(eq(sales.id, sale.id));
+
+    let restockedItems = 0;
+    for (const line of lines) {
+      if (line.productId == null) continue;
+      const [product] = await tx.select().from(products).where(eq(products.id, line.productId)).for("update");
+      if (!product) throw new Error(`找不到交易商品「${line.productName}」，已停止作廢以避免庫存帳不一致`);
+      const quantity = line.quantity - line.returnedQty;
+      if (quantity <= 0) continue;
+      const afterStock = product.stock + quantity;
+      await tx.update(products).set({ stock: afterStock }).where(eq(products.id, product.id));
+      await tx.insert(stockMovements).values({
+        productId: product.id,
+        type: "adjustment",
+        quantity,
+        beforeStock: product.stock,
+        afterStock,
+        reference: sale.saleNo,
+        note: `作廢交易回補庫存。原因：${reason}`,
+        staffId: input.staffId ?? sale.staffId ?? null,
+      });
+      restockedItems += quantity;
+    }
+
+    let pointsRestored = 0;
+    let pointsRemoved = 0;
+    if (sale.customerId) {
+      const [customer] = await tx.select().from(customers).where(eq(customers.id, sale.customerId)).for("update");
+      if (customer) {
+        const settings = await getSettings();
+        pointsRestored = sale.pointsDiscount > 0 ? Math.round(sale.pointsDiscount / Math.max(1, settings.pointsValue)) : 0;
+        pointsRemoved = Math.min(customer.points, sale.pointsEarned);
+        const [lastSale] = await tx
+          .select({ createdAt: sales.createdAt })
+          .from(sales)
+          .where(and(eq(sales.customerId, customer.id), sql`${sales.status} <> 'void'`))
+          .orderBy(desc(sales.createdAt), desc(sales.id))
+          .limit(1);
+        await tx
+          .update(customers)
+          .set({
+            points: customer.points - pointsRemoved + pointsRestored,
+            totalSpent: Math.max(0, customer.totalSpent - sale.total),
+            visitCount: Math.max(0, customer.visitCount - 1),
+            lastVisitAt: lastSale?.createdAt ?? null,
+          })
+          .where(eq(customers.id, customer.id));
+      }
+    }
+
+    if (sale.shiftId != null) {
+      const [shift] = await tx.select().from(shifts).where(eq(shifts.id, sale.shiftId)).for("update");
+      if (shift) {
+        const [salesAgg] = await tx
+          .select({
+            count: sql<number>`count(*)`,
+            total: sql<number>`coalesce(sum(${sales.total}),0)`,
+            cash: sql<number>`coalesce(sum(case when ${sales.paymentMethod} = 'cash' then ${sales.total} else 0 end),0)`,
+          })
+          .from(sales)
+          .where(and(eq(sales.shiftId, shift.id), sql`${sales.status} <> 'void'`));
+        const [refundAgg] = await tx
+          .select({
+            total: sql<number>`coalesce(sum(${saleReturns.total}),0)`,
+            cash: sql<number>`coalesce(sum(case when ${saleReturns.refundMethod} = 'cash' then ${saleReturns.total} else 0 end),0)`,
+          })
+          .from(saleReturns)
+          .innerJoin(sales, eq(saleReturns.saleId, sales.id))
+          .where(eq(sales.shiftId, shift.id));
+        const totalSales = Number(salesAgg?.total ?? 0) - Number(refundAgg?.total ?? 0);
+        const cashSales = Number(salesAgg?.cash ?? 0) - Number(refundAgg?.cash ?? 0);
+        const shiftChanges: Partial<typeof shifts.$inferInsert> = {
+          totalSales,
+          cashSales,
+          ordersCount: Number(salesAgg?.count ?? 0),
+        };
+        if (shift.status === "closed") {
+          const expectedCash = shift.openingFloat + cashSales;
+          shiftChanges.expectedCash = expectedCash;
+          shiftChanges.difference = (shift.actualCash ?? shift.closingFloat ?? 0) - expectedCash;
+        }
+        await tx.update(shifts).set(shiftChanges).where(eq(shifts.id, shift.id));
+      }
+    }
+
+    return { success: true, saleNo: sale.saleNo, restockedItems, pointsRestored, pointsRemoved };
+  });
+}
+
 /* -------------------------------------------------------------------------- */
 /* Dashboard and reports                                                      */
 /* -------------------------------------------------------------------------- */
