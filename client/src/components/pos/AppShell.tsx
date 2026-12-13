@@ -127,6 +127,8 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
+  const { data: identity } = trpc.pos.auth.me.useQuery(undefined, { staleTime: 30_000 });
+  const roleLabel = identity ? (identity.role === "owner" ? "闆娘" : "店員") : null;
   const { data: shift } = trpc.pos.shifts.current.useQuery(undefined, { staleTime: 30_000 });
   return (
     <div className="flex h-full flex-col bg-gradient-to-b from-[#7BB8D4] to-[#5FA0BE] px-4 py-5 text-[#FFFDF8]">
@@ -178,7 +180,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </Avatar>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold">{user?.name || "熊星店長"}</div>
-              <div className="truncate text-[10px] text-[#D8EBF5]">已登入工作台</div>
+              <div className="mt-1">
+                {roleLabel ? (
+                  <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-semibold text-[#FFFDF8]">目前狀態：{roleLabel}</span>
+                ) : (
+                  <span className="text-[10px] text-[#D8EBF5]">正在確認登入身分…</span>
+                )}
+              </div>
             </div>
             <ChevronRight className="size-3.5 text-[#D8EBF5]" />
           </button>
@@ -200,6 +208,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { data: identity } = trpc.pos.auth.me.useQuery(undefined, { staleTime: 30_000 });
+  const roleLabel = identity ? (identity.role === "owner" ? "闆娘" : "店員") : null;
   const { data: shift } = trpc.pos.shifts.current.useQuery(undefined, { staleTime: 30_000 });
   const meta = pageMeta[location] ?? { title: "熊星研所", caption: "Hamster supply & daily goods" };
   const today = new Intl.DateTimeFormat("zh-TW", {
@@ -262,6 +272,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <AvatarFallback className="bg-[#F2A8BC] text-[10px] font-bold text-[#5C4A3A]">{initials(user?.name)}</AvatarFallback>
                   </Avatar>
                   <span className="hidden max-w-[90px] truncate text-[11px] font-semibold text-[#7A6A5A] md:inline">{user?.name || "店長"}</span>
+                  {roleLabel && <span className="rounded-full bg-[#EAF4FA] px-2 py-1 text-[9px] font-semibold text-[#4C8EAA]">{roleLabel}</span>}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
