@@ -61,7 +61,7 @@ export default function Login() {
             <ArrowRight className="size-4" />
           </Button>
           <p className="mt-3 text-[10px] leading-5 text-[#B0A090]">
-            登入後即可進入門市工作台。店員可共用同一組門市帳號，系統會保留經手人紀錄。
+            先以受邀的 Manus 帳號通過私人工作台，再由每位店員使用自己的 POS 帳密登入。
           </p>
         </div>
 

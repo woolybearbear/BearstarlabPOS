@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, like, lte, or, sql } from "drizzle-or
 import {
   categories,
   customers,
+  expenses,
   products,
   preorderItems,
   preorders,
@@ -20,6 +21,8 @@ import {
   suppliers,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { revokeStaffSessions } from "./auth";
+import { getExpenseMonthBounds, summarizeExpenses, type ExpenseCategory } from "./expense-utils";
 
 export type PosDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -126,9 +129,10 @@ export async function createStaff(input: typeof staff.$inferInsert) {
 
 export async function updateStaff(id: number, input: Partial<typeof staff.$inferInsert>) {
   const db = await dbOrThrow();
+  const [current] = await db.select().from(staff).where(eq(staff.id, id)).limit(1);
+  if (!current) throw new Error("找不到員工");
   if (input.active === false) {
-    const [target] = await db.select().from(staff).where(eq(staff.id, id)).limit(1);
-    if (target?.role === "owner") {
+    if (current.role === "owner") {
       const activeOwners = await db
         .select({ count: sql<number>`count(*)` })
         .from(staff)
@@ -139,6 +143,7 @@ export async function updateStaff(id: number, input: Partial<typeof staff.$infer
     }
   }
   await db.update(staff).set(input).where(eq(staff.id, id));
+  if (input.active !== undefined || input.role !== undefined) await revokeStaffSessions(id);
   const [row] = await db.select().from(staff).where(eq(staff.id, id)).limit(1);
   return row;
 }
@@ -940,13 +945,15 @@ export async function shiftTotals(shiftId: number) {
   };
 }
 
-export async function getCurrentShift() {
+export async function getCurrentShift(staffId?: number) {
   const db = await dbOrThrow();
+  const filters = [eq(shifts.status, "open")];
+  if (staffId !== undefined) filters.push(eq(shifts.staffId, staffId));
   const [row] = await db
     .select({ shift: shifts, staffName: staff.name, staffColor: staff.color })
     .from(shifts)
     .leftJoin(staff, eq(shifts.staffId, staff.id))
-    .where(eq(shifts.status, "open"))
+    .where(and(...filters))
     .orderBy(desc(shifts.openedAt))
     .limit(1);
   if (!row) return null;
@@ -976,12 +983,13 @@ export async function openShift(input: { staffId?: number; openingFloat: number;
   });
 }
 
-export async function closeShift(input: { shiftId: number; actualCash: number; note?: string }) {
+export async function closeShift(input: { shiftId: number; actualCash: number; note?: string; staffId?: number; restrictToStaff?: boolean }) {
   if (!Number.isInteger(input.actualCash) || input.actualCash < 0) throw new Error("實點現金必須是 0 以上的整數");
   const db = await dbOrThrow();
   return db.transaction(async tx => {
     const [shift] = await tx.select().from(shifts).where(eq(shifts.id, input.shiftId)).for("update");
     if (!shift) throw new Error("找不到班次");
+    if (input.restrictToStaff && shift.staffId !== input.staffId) throw new Error("只能關閉自己開立的班次");
     if (shift.status !== "open") throw new Error("這個班次已經關閉");
     const totals = await shiftTotals(shift.id);
     const expectedCash = shift.openingFloat + totals.cashSales;
@@ -1005,12 +1013,14 @@ export async function closeShift(input: { shiftId: number; actualCash: number; n
   });
 }
 
-export async function listShifts(limit = 30) {
+export async function listShifts(limit = 30, staffId?: number) {
   const db = await dbOrThrow();
+  const filter = staffId === undefined ? undefined : eq(shifts.staffId, staffId);
   const rows = await db
     .select({ shift: shifts, staffName: staff.name })
     .from(shifts)
     .leftJoin(staff, eq(shifts.staffId, staff.id))
+    .where(filter)
     .orderBy(desc(shifts.openedAt))
     .limit(limit);
   return rows.map(row => ({ ...row.shift, staffName: row.staffName ?? "未指定店員" }));
@@ -1949,4 +1959,67 @@ export async function getReports(start: string, end: string) {
       exchangeDifferenceAmount: exchangeDifferenceBySale.get(row.sale.id) ?? 0,
     })),
   };
+}
+
+export async function getMonthlyExpenses(month: string) {
+  const bounds = getExpenseMonthBounds(month);
+  if (!bounds) throw new Error("請選擇有效月份");
+  const db = await dbOrThrow();
+  const { startDate: start, endDate: end } = bounds;
+  const rows = await db
+    .select({
+      id: expenses.id,
+      expenseDate: expenses.expenseDate,
+      category: expenses.category,
+      title: expenses.title,
+      amount: expenses.amount,
+      note: expenses.note,
+      staffId: expenses.staffId,
+      staffName: staff.name,
+      createdAt: expenses.createdAt,
+      updatedAt: expenses.updatedAt,
+    })
+    .from(expenses)
+    .leftJoin(staff, eq(expenses.staffId, staff.id))
+    .where(and(gte(expenses.expenseDate, start), lte(expenses.expenseDate, end)))
+    .orderBy(desc(expenses.expenseDate), desc(expenses.id));
+
+  return { month, ...summarizeExpenses(rows), rows };
+}
+
+export async function createExpense(input: {
+  expenseDate: string;
+  category: ExpenseCategory;
+  title: string;
+  amount: number;
+  note?: string | null;
+  staffId: number | null;
+}) {
+  const db = await dbOrThrow();
+  await db.insert(expenses).values({ ...input, note: input.note || null });
+  return { success: true } as const;
+}
+
+export async function updateExpense(input: {
+  id: number;
+  expenseDate: string;
+  category: ExpenseCategory;
+  title: string;
+  amount: number;
+  note?: string | null;
+}) {
+  const db = await dbOrThrow();
+  const [existing] = await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.id, input.id)).limit(1);
+  if (!existing) return false;
+  const { id, ...values } = input;
+  await db.update(expenses).set({ ...values, note: values.note || null }).where(eq(expenses.id, id));
+  return true;
+}
+
+export async function deleteExpense(id: number) {
+  const db = await dbOrThrow();
+  const [existing] = await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.id, id)).limit(1);
+  if (!existing) return false;
+  await db.delete(expenses).where(eq(expenses.id, id));
+  return true;
 }

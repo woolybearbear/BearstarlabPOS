@@ -40,6 +40,43 @@ export const staff = mysqlTable("staff", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+export const staffCredentials = mysqlTable(
+  "staffCredentials",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    staffId: int("staffId").notNull(),
+    username: varchar("username", { length: 32 }).notNull(),
+    passwordHash: varchar("passwordHash", { length: 255 }).notNull(),
+    mustChangePassword: boolean("mustChangePassword").default(true).notNull(),
+    failedAttempts: int("failedAttempts").default(0).notNull(),
+    lockedUntil: timestamp("lockedUntil"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => ({
+    staffUnique: uniqueIndex("staff_credentials_staff_unique").on(table.staffId),
+    usernameUnique: uniqueIndex("staff_credentials_username_unique").on(table.username),
+  })
+);
+
+export const staffSessions = mysqlTable(
+  "staffSessions",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    staffId: int("staffId").notNull(),
+    manusOpenId: varchar("manusOpenId", { length: 64 }).notNull(),
+    tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    expiresAt: timestamp("expiresAt").notNull(),
+    revokedAt: timestamp("revokedAt"),
+  },
+  table => ({
+    tokenUnique: uniqueIndex("staff_sessions_token_hash_unique").on(table.tokenHash),
+    staffIdx: index("staff_sessions_staff_idx").on(table.staffId),
+    expiresIdx: index("staff_sessions_expires_idx").on(table.expiresAt),
+  })
+);
+
 export const categories = mysqlTable("categories", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 80 }).notNull(),
@@ -332,6 +369,25 @@ export const shifts = mysqlTable(
   })
 );
 
+export const expenses = mysqlTable(
+  "expenses",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    expenseDate: varchar("expenseDate", { length: 10 }).notNull(),
+    category: mysqlEnum("category", ["rent", "utilities", "payroll", "inventory", "shipping", "packaging", "equipment", "marketing", "other"]).notNull(),
+    title: varchar("title", { length: 120 }).notNull(),
+    amount: int("amount").notNull(),
+    note: text("note"),
+    staffId: int("staffId"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => ({
+    dateIdx: index("expenses_date_idx").on(table.expenseDate),
+    categoryDateIdx: index("expenses_category_date_idx").on(table.category, table.expenseDate),
+  })
+);
+
 export const storeSettings = mysqlTable("storeSettings", {
   id: int("id").primaryKey(),
   storeName: varchar("storeName", { length: 120 }).default("熊星研所").notNull(),
@@ -355,6 +411,8 @@ export const sequences = mysqlTable("sequences", {
 });
 
 export type Staff = typeof staff.$inferSelect;
+export type StaffCredential = typeof staffCredentials.$inferSelect;
+export type StaffSession = typeof staffSessions.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
@@ -367,4 +425,5 @@ export type SaleReturn = typeof saleReturns.$inferSelect;
 export type SaleReturnItem = typeof saleReturnItems.$inferSelect;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type Shift = typeof shifts.$inferSelect;
+export type Expense = typeof expenses.$inferSelect;
 export type StoreSettings = typeof storeSettings.$inferSelect;

@@ -64,7 +64,7 @@ function OpenShiftDialog({ open, onOpenChange, staff }: { open: boolean; onOpenC
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>取消</Button>
-            <Button onClick={() => mutation.mutate({ staffId, openingFloat, note: note || undefined })} disabled={mutation.isPending} className="rounded-full bg-[#5FA0BE] px-6">{mutation.isPending ? "開班中…" : "確認開班"}</Button>
+            <Button onClick={() => mutation.mutate({ openingFloat, note: note || undefined })} disabled={mutation.isPending} className="rounded-full bg-[#5FA0BE] px-6">{mutation.isPending ? "開班中…" : "確認開班"}</Button>
           </div>
         </div>
       </DialogContent>

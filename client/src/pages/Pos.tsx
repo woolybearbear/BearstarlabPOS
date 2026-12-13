@@ -788,7 +788,6 @@ export default function Pos() {
       items: cart.filter(line => !line.exchangeDifference).map(line => ({ productId: line.productId, quantity: line.quantity, discountAmount: line.discountAmount })),
       exchangeDifferences: cart.filter(line => line.exchangeDifference).map(line => ({ description: line.exchangeDescription ?? "", amount: line.price })),
       customerId: selectedCustomer?.id ?? null,
-      staffId,
       discountAmount: safeOrderDiscount,
       pointsToRedeem: safePoints,
       paymentMethod,

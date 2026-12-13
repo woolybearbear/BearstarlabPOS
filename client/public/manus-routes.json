@@ -11,6 +11,7 @@
     { "path": "/preorders", "title": "客人預購單" },
     { "path": "/shifts", "title": "現金班次" },
     { "path": "/reports", "title": "營運報表" },
+    { "path": "/expenses", "title": "支出記帳" },
     { "path": "/settings", "title": "系統設定" }
   ]
 }

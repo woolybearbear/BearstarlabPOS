@@ -75,7 +75,7 @@ function ReturnDialog({
       .map(([id, quantity]) => ({ saleItemId: Number(id), quantity, restock: restockByItem[Number(id)] ?? true }))
       .filter(item => item.quantity > 0);
     if (!items.length) return toast.error("請選擇至少一項退貨商品");
-    mutation.mutate({ saleId: sale.id, items, refundMethod, reason: reason || undefined, staffId });
+    mutation.mutate({ saleId: sale.id, items, refundMethod, reason: reason || undefined });
   }
 
   return (
@@ -370,7 +370,7 @@ function SaleDetailSheet({
               <Button
                 className="rounded-full bg-[#B65749] px-6 hover:bg-[#A34C40]"
                 disabled={!voidReason.trim() || !voidConfirmed || voidMutation.isPending || !sale}
-                onClick={() => sale && voidMutation.mutate({ saleId: sale.id, reason: voidReason.trim(), confirmUnpaid: true, staffId })}
+                onClick={() => sale && voidMutation.mutate({ saleId: sale.id, reason: voidReason.trim(), confirmUnpaid: true })}
               >
                 {voidMutation.isPending ? "處理中…" : "確認作廢"}
               </Button>
@@ -402,7 +402,7 @@ function SaleDetailSheet({
               <Button
                 className="rounded-full bg-[#923F35] px-6 hover:bg-[#7E342C]"
                 disabled={!deleteReason.trim() || !deleteConfirmed || deleteTestMutation.isPending || !sale}
-                onClick={() => sale && deleteTestMutation.mutate({ saleId: sale.id, reason: deleteReason.trim(), confirmUnpaid: true, staffId })}
+                onClick={() => sale && deleteTestMutation.mutate({ saleId: sale.id, reason: deleteReason.trim(), confirmUnpaid: true })}
               >
                 {deleteTestMutation.isPending ? "刪除中…" : "永久刪除交易"}
               </Button>

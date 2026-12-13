@@ -76,7 +76,6 @@ function CreatePurchaseDialog({
       supplierId,
       expectedDate: expectedDate || undefined,
       notes: notes || undefined,
-      staffId,
       items: validItems.map(item => ({ productId: item.productId!, quantity: item.quantity, unitCost: item.unitCost })),
     });
   }
@@ -250,7 +249,7 @@ function PurchaseDetail({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-full">再檢查一下</AlertDialogCancel>
-            <AlertDialogAction className="rounded-full bg-[#5FA0BE]" onClick={() => order && receiveMutation.mutate({ id: order.id, staffId })}>確認收貨</AlertDialogAction>
+            <AlertDialogAction className="rounded-full bg-[#5FA0BE]" onClick={() => order && receiveMutation.mutate({ id: order.id })}>確認收貨</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

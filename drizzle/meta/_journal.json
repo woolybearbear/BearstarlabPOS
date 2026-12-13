@@ -57,6 +57,27 @@
       "when": 1796558712321,
       "tag": "0007_add_product_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1796981165617,
+      "tag": "0008_pos_staff_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1796981547984,
+      "tag": "0009_bind_staff_sessions_to_manus",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1797144606994,
+      "tag": "0010_manual_expenses",
+      "breakpoints": true
     }
   ]
 }

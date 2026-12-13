@@ -15,20 +15,23 @@
 7. **現金班次**：開班零用金、關班實點、系統預估現金、差異計算、班次紀錄。
 8. **報表**：自訂日期區間、用品與活體金絲熊各自的淨營收、合併收款總額、成本／毛利、折扣、退貨、付款分布、LINE Pay 手續費、分類營收、商品排行、每日趨勢、Excel（`.xlsx`）匯出。匯出明細不含時間、用品淨營收、稅額、成本、毛利，並在明細末列加入扣除退貨的期間總額；當所選區間為本月時標示「當月總額」。
 9. **設定**：門市資料、統編、地址、電話、收據頁尾、點數規則、稅率、LINE Pay 費率、低庫存門檻、員工資料。
-10. **身分驗證**：沿用 Manus 帳號登入；應用內可指定經手店員，所有寫入均需登入。
+10. **身分驗證**：保留 Manus 帳號作為 Owner-only 網站入口；店員另以自己的 POS 帳密登入。任何店員要使用 POS，仍須先有獲准的 Manus 帳號與網站邀請，POS 帳密不繞過私人入口。Manus admin 保留店主完整管理路徑。
 11. **客人預購單**：獨立於供應商採購，建立客人聯絡資料、商品／規格、數量、價格快照、訂金、預計到貨日與備註；追蹤待到貨、已到貨待取、已取貨與已取消狀態。
 
 ## 技術架構
 
 - **前端**：React 19、Wouter、TanStack Query、tRPC client、Tailwind CSS 4、shadcn/Radix 元件、Recharts、Lucide 圖示、Sonner 提示。
-- **後端**：Express + tRPC，所有 POS API 使用 `protectedProcedure`，交易使用 MySQL transaction 保證庫存與銷售一致。
+- **後端**：Express + tRPC；Manus 身分與 POS 店員 session 分開解析，POS 路由以 server-side capability middleware 依角色授權，敏感寫入的經手人一律從已驗證 principal 推導；交易使用 MySQL transaction 保證庫存與銷售一致。
 - **資料庫**：Manus managed MySQL + Drizzle ORM。金額一律以整數新台幣儲存，避免浮點誤差。
 - **檔案結構**：
   - `drizzle/schema.ts`：門市、員工、分類、商品、會員、供應商、採購、客人預購、銷售、退貨、庫存異動、班次、設定。
+  - `server/_core/context.ts`、`server/_core/trpc.ts`：解析 Manus 身分與 POS 店員 session，提供可重用的角色／權限 middleware。
+  - `server/pos/auth.ts`、`server/pos/permissions.ts`：店員帳密驗證、session 建立／撤銷、密碼雜湊與 POS 角色權限規則。
   - `server/pos/service.ts`：查詢、結帳、退貨、庫存、供應商採購、客人預購、報表等資料服務。
-  - `server/pos/router.ts`：POS tRPC 路由，預購與所有 POS 寫入沿用登入保護。
+  - `server/pos/router.ts`：POS tRPC 路由；POS 資料與寫入均要求 Owner 或有效店員 principal，再以權限矩陣細分。
   - `server/pos/seed.ts`：首次啟動的示範門市資料，僅在空資料庫寫入。
   - `client/src/components/pos/*`：品牌標誌、側邊欄、頁首、KPI 卡、商品卡、交易明細、收據等。
+  - `client/src/pages/Login.tsx`、新增店員登入／變更密碼元件及 `client/src/_core/hooks/*`：先完成 Manus 私人入口，再做 POS 店員登入、首次變更密碼、角色化導覽及登出。
   - `client/src/pages/*`：儀表板、收銀台、銷售、商品、庫存、會員、供應商、採購、客人預購單、班次、報表、設定。
   - `client/src/lib/pos-utils.ts`：金額、日期、會員等級與 Excel（`.xlsx`）匯出等前端工具。
 
@@ -47,6 +50,16 @@
 - 報表 Excel 末列總額採選取期間淨營收口徑（期間銷售總額扣除該期間退貨）；當所選起日為本月第一天時標示「當月總額」，其他區間標示「所選期間總額」。
 - 客人預購單使用獨立單號 `YG-YYYYMMDD-####`；建立與狀態更新只作營運追蹤，不自動增加庫存、建立銷售或計入班次／營收。訂金欄只保存金額紀錄，不執行收款、不入帳，也不會在 POS 自動抵扣尾款；取貨時由店家人工核對餘額，再由收銀台完成實際交易。
 - 預購狀態依序為待到貨、已到貨待取、已取貨；未完成訂單可取消並保留紀錄。取消不自動退還或沒收訂金，需由店家自行處理。
+
+## 店員帳密登入與角色權限（新增）
+
+- **入口不變**：維持目前 Owner-only 私人存取與 API 保護設定，不新增公開路徑、不改 visibility，也不發布。所有 POS 帳密登入前仍要先通過 Owner-only 網站的 Manus 登入／邀請閘門；沒有 Manus 專案存取權的店員不能抵達登入頁。
+- **兩種身分不可混用**：`users.role=admin` 是 Manus 應用管理者；`staff.role=owner|manager|cashier` 是 POS 店員角色。Manus admin 保留店主完整管理入口；其他 Manus 使用者須再通過與既有 `staff` 員工資料連結的 POS 帳密驗證，不能僅憑已登入 Manus 使用 POS。
+- **憑證生命週期**：只允許已有員工資料的店主／店長建立 POS 登入帳號；不提供公開註冊。登入名稱唯一且正規化；僅存加鹽慢速密碼雜湊，不記錄或回傳明文密碼。初始／重設密碼須在首次登入強制變更；員工停用、改密碼或角色變更時撤銷既有 session。
+- **Session**：使用高熵隨機 token、資料庫僅存 token hash、短時效 HttpOnly/Secure cookie；支援登出與停用即時失效。HTTPS Preview cookie 適配跨站嵌入，並對 cookie-authenticated mutation 驗證來源，避免把跨站 cookie 當作唯一 CSRF 防護。
+- **角色範圍**：店長可使用全部 POS 功能並管理員工登入帳號；主管可管理日常營運資料、退貨／作廢與營運報表，但不可管理登入帳號或全店安全設定；收銀員可結帳、查閱結帳所需商品資料、建立／查找必要會員資料、查閱自己的銷售與班次並操作自己的班次，不可查看成本／報表、調整庫存、操作採購、人工調整點數、查看全店銷售或執行退貨／作廢／未收款測試交易永久刪除。
+- **後端為授權權威**：每一條 POS query/mutation 都需角色檢查；UI 隱藏不算安全控管。結帳、班次、庫存異動、採購、預購、退貨、作廢與刪除的 `staffId` 必須由登入 session 推導，不能信任 client payload；收銀員讀取銷售與班次時僅可讀自己的資料。收銀員所用商品／會員查詢不可回傳成本、毛利、會員備註或非必要個資。
+- **增量 schema**：以新增憑證與 session 資料表及 migration 完成功能，不改既有營運資料；migration 先以唯讀檢查／本機隔離驗證，不在本次測試對共用開發／正式 MySQL 執行 migration 或建立真實店員／交易資料。
 
 ## 設計方向
 

@@ -64,7 +64,6 @@ function AdjustDialog({
       quantity: direction === "in" ? quantity : -quantity,
       type: direction === "out" ? type : "adjustment",
       note: note || undefined,
-      staffId,
     });
   }
 

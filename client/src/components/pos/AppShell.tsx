@@ -19,6 +19,7 @@ import {
   Boxes,
   ChevronRight,
   ClipboardList,
+  CircleDollarSign,
   CreditCard,
   LayoutDashboard,
   LogOut,
@@ -37,7 +38,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
-type NavItem = { label: string; path: string; icon: LucideIcon; exact?: boolean };
+type NavItem = { label: string; path: string; icon: LucideIcon; exact?: boolean; managersOnly?: boolean };
 type NavGroup = { label: string; items: NavItem[] };
 
 const navGroups: NavGroup[] = [
@@ -65,6 +66,7 @@ const navGroups: NavGroup[] = [
       { label: "客人預購單", path: "/preorders", icon: PackageCheck },
       { label: "現金班次", path: "/shifts", icon: WalletCards },
       { label: "營運報表", path: "/reports", icon: BarChart3 },
+      { label: "支出記帳", path: "/expenses", icon: CircleDollarSign, managersOnly: true },
       { label: "系統設定", path: "/settings", icon: Settings },
     ],
   },
@@ -82,18 +84,21 @@ const pageMeta: Record<string, { title: string; caption: string }> = {
   "/preorders": { title: "客人預購單", caption: "先替熟客把想要的好物留好" },
   "/shifts": { title: "現金班次", caption: "把今天的現金好好收好" },
   "/reports": { title: "營運報表", caption: "從數字裡看見門市的呼吸" },
+  "/expenses": { title: "支出記帳", caption: "每一筆支出，都幫你清楚記下來" },
   "/settings": { title: "系統設定", caption: "把熊星研所調成你的樣子" },
 };
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const [location] = useLocation();
+  const { data: identity } = trpc.pos.auth.me.useQuery(undefined, { staleTime: 30_000 });
+  const canSeeExpenses = identity?.role === "owner" || identity?.role === "manager";
   return (
     <nav className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-1 py-2">
       {navGroups.map(group => (
         <div key={group.label}>
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D8EBF5]">{group.label}</p>
           <div className="space-y-1">
-            {group.items.map(item => {
+            {group.items.filter(item => !item.managersOnly || canSeeExpenses).map(item => {
               const active = item.exact ? location === item.path : location === item.path || location.startsWith(`${item.path}/`);
               return (
                 <Link
