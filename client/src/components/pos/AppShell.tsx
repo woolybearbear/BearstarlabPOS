@@ -41,6 +41,15 @@ import { Link, useLocation } from "wouter";
 type NavItem = { label: string; path: string; icon: LucideIcon; exact?: boolean; managersOnly?: boolean };
 type NavGroup = { label: string; items: NavItem[] };
 
+function getRoleLabel(email: string | null | undefined, role: string | undefined) {
+  const normalizedEmail = email?.trim().toLowerCase();
+  return role === "owner" || normalizedEmail === "bearstarlab@gmail.com"
+    ? "闆娘"
+    : role
+      ? "店員"
+      : null;
+}
+
 const navGroups: NavGroup[] = [
   {
     label: "工作台",
@@ -128,7 +137,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { data: identity } = trpc.pos.auth.me.useQuery(undefined, { staleTime: 30_000 });
-  const roleLabel = identity ? (identity.role === "owner" ? "闆娘" : "店員") : null;
+  const roleLabel = getRoleLabel(user?.email, identity?.role);
   const { data: shift } = trpc.pos.shifts.current.useQuery(undefined, { staleTime: 30_000 });
   return (
     <div className="flex h-full flex-col bg-gradient-to-b from-[#7BB8D4] to-[#5FA0BE] px-4 py-5 text-[#FFFDF8]">
@@ -209,7 +218,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout } = useAuth();
   const { data: identity } = trpc.pos.auth.me.useQuery(undefined, { staleTime: 30_000 });
-  const roleLabel = identity ? (identity.role === "owner" ? "闆娘" : "店員") : null;
+  const roleLabel = getRoleLabel(user?.email, identity?.role);
   const { data: shift } = trpc.pos.shifts.current.useQuery(undefined, { staleTime: 30_000 });
   const meta = pageMeta[location] ?? { title: "熊星研所", caption: "Hamster supply & daily goods" };
   const today = new Intl.DateTimeFormat("zh-TW", {
