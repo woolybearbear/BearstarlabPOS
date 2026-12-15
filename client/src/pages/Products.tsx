@@ -126,6 +126,7 @@ function ProductDialog({
       toast.success("商品已更新");
       onOpenChange(false);
       void utils.pos.products.list.invalidate();
+      void utils.pos.inventory.overview.invalidate();
       void utils.pos.dashboard.get.invalidate();
     },
     onError: error => toast.error(error.message),
@@ -154,6 +155,7 @@ function ProductDialog({
       return;
     }
     if (!draft.sku.trim()) return toast.error("請輸入 SKU");
+    if (!Number.isInteger(draft.stock) || draft.stock < 0) return toast.error("目前庫存須為非負整數");
     if (draft.price < 0 || draft.cost < 0) return toast.error("售價與成本不可為負數");
     if (draft.price < draft.cost) toast.warning("售價低於成本，請再確認一次");
     if (product) {
@@ -167,6 +169,7 @@ function ProductDialog({
         salesType: draft.salesType,
         price: draft.price,
         cost: draft.cost,
+        stock: draft.stock,
         safetyStock: draft.safetyStock,
         unit: draft.unit,
         variantName: draft.variantName || null,
@@ -259,8 +262,9 @@ function ProductDialog({
                 <Input type="number" min={0} value={draft.cost || ""} onChange={event => setDraft({ ...draft, cost: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
               </div>
               <div>
-                <Label>{product ? "目前庫存（請至庫存頁調整）" : "初始庫存"}</Label>
-                <Input type="number" min={0} value={draft.stock || ""} disabled={Boolean(product)} onChange={event => setDraft({ ...draft, stock: Number(event.target.value) || 0 })} className="mt-1.5 font-display disabled:bg-[#F5EFE6]" />
+                <Label>{product ? "目前庫存" : "初始庫存"}</Label>
+                <Input type="number" min={0} step={1} value={draft.stock} onChange={event => setDraft({ ...draft, stock: Number(event.target.value) || 0 })} className="mt-1.5 font-display" />
+                {product && <p className="mt-1 text-[10px] text-[#8B7765]">直接修改會留下庫存異動紀錄。</p>}
               </div>
             </>}
             <div>

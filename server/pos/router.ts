@@ -319,14 +319,14 @@ export const posRouter = router({
         ...input,
         variants: input.variants.map(variant => ({ ...variant, barcode: variant.barcode || null })),
       })),
-    update: posProcedure("catalog.write").input(productInput.partial().extend({ id: z.number().int().positive() })).mutation(({ input }) => {
+    update: posProcedure("catalog.write").input(productInput.partial().extend({ id: z.number().int().positive() })).mutation(({ ctx, input }) => {
       const { id, ...values } = input;
       return service.updateProduct(id, {
         ...values,
         barcode: values.barcode === "" ? null : values.barcode,
         brand: values.brand === "" ? null : values.brand,
         categoryId: values.categoryId === 0 ? null : values.categoryId,
-      });
+      }, ctx.posStaff?.staffId);
     }),
     delete: posProcedure("catalog.write").input(z.object({ id: z.number().int().positive() })).mutation(({ input }) => service.deleteProduct(input.id)),
   }),

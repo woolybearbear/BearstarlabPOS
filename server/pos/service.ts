@@ -23,6 +23,7 @@ import {
 import { getDb } from "../db";
 import { revokeStaffSessions } from "./auth";
 import { getExpenseMonthBounds, summarizeExpenses, type ExpenseCategory } from "./expense-utils";
+import { stockAdjustmentFromEdit } from "./stock-utils";
 
 export type PosDb = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -425,13 +426,27 @@ export async function convertProductToVariants(input: {
   }
 }
 
-export async function updateProduct(id: number, input: Partial<typeof products.$inferInsert>) {
+export async function updateProduct(id: number, input: Partial<typeof products.$inferInsert>, staffId?: number) {
   const db = await dbOrThrow();
   const current = await getProduct(id);
-  if (current) {
-    await ensureProductIdentifiersAvailable(db, [{ sku: input.sku ?? current.sku, barcode: input.barcode === undefined ? current.barcode : input.barcode }], id);
-  }
-  await db.update(products).set(input).where(eq(products.id, id));
+  if (!current) throw new Error("找不到商品，請重新整理後再試。");
+  await ensureProductIdentifiersAvailable(db, [{ sku: input.sku ?? current.sku, barcode: input.barcode === undefined ? current.barcode : input.barcode }], id);
+  await db.transaction(async tx => {
+    const [lockedProduct] = await tx.select().from(products).where(eq(products.id, id)).for("update");
+    if (!lockedProduct) throw new Error("找不到商品，請重新整理後再試。");
+    const stockChange = input.stock === undefined ? null : stockAdjustmentFromEdit(lockedProduct.stock, input.stock);
+    await tx.update(products).set(input).where(eq(products.id, id));
+    if (stockChange) {
+      await tx.insert(stockMovements).values({
+        productId: id,
+        type: "adjustment",
+        ...stockChange,
+        reference: "商品編輯",
+        note: "透過商品編輯直接調整目前庫存",
+        staffId: staffId ?? null,
+      });
+    }
+  });
   return getProduct(id);
 }
 
