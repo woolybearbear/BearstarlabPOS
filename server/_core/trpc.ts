@@ -3,7 +3,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
 import { isSameOriginRequest } from "../pos/auth";
-import { hasPermission, type PosPermission } from "../pos/permissions";
+import { hasPermission, isPosOwnerUser, type PosPermission } from "../pos/permissions";
 
 const t = initTRPC.context<TrpcContext>().create({
   transformer: superjson,
@@ -39,8 +39,8 @@ export function posProcedure(permission: PosPermission) {
         throw new TRPCError({ code: "FORBIDDEN", message: "請從熊星研所工作台執行此操作" });
       }
 
-      // The Manus application owner retains the full administrative path.
-      if (ctx.user.role === "admin") return next({ ctx: { ...ctx, user: ctx.user } });
+      // The Manus application owner and explicitly designated POS owner retain full POS access.
+      if (isPosOwnerUser(ctx.user)) return next({ ctx: { ...ctx, user: ctx.user } });
 
       const principal = ctx.posStaff;
       if (!principal) {
@@ -63,8 +63,9 @@ export const ownerProcedure = t.procedure.use(
     if (type === "mutation" && !isSameOriginRequest(ctx.req)) {
       throw new TRPCError({ code: "FORBIDDEN", message: "請從熊星研所工作台執行此操作" });
     }
-    const isOwner = ctx.user.role === "admin" || ctx.posStaff?.role === "owner";
-    if (!isOwner || (ctx.user.role !== "admin" && (ctx.posStaff?.mustChangePassword ?? false))) {
+    const isPosOwner = isPosOwnerUser(ctx.user);
+    const isOwner = isPosOwner || ctx.posStaff?.role === "owner";
+    if (!isOwner || (!isPosOwner && (ctx.posStaff?.mustChangePassword ?? false))) {
       throw new TRPCError({ code: "FORBIDDEN", message: "僅限店長管理員工登入帳號" });
     }
     return next({ ctx: { ...ctx, user: ctx.user } });

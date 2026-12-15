@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { canAccessPath, hasPermission } from "./permissions";
+import { canAccessPath, hasPermission, isPosOwnerUser } from "./permissions";
 
 describe("POS role permissions", () => {
+  it("grants full POS owner identity to the designated authenticated email", () => {
+    expect(isPosOwnerUser({ role: "user", email: "bearstarlab@gmail.com" })).toBe(true);
+    expect(isPosOwnerUser({ role: "user", email: "  BEARSTARLAB@GMAIL.COM " })).toBe(true);
+    expect(isPosOwnerUser({ role: "user", email: "another@example.com" })).toBe(false);
+    expect(isPosOwnerUser({ role: "admin", email: "another@example.com" })).toBe(true);
+    expect(isPosOwnerUser(null)).toBe(false);
+  });
+
   it("lets cashiers check out but denies sensitive store operations", () => {
     expect(hasPermission("cashier", "sales.checkout")).toBe(true);
     expect(hasPermission("cashier", "inventory.write")).toBe(false);

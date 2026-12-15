@@ -1,6 +1,12 @@
-import type { Staff } from "../../drizzle/schema";
+import type { Staff, User } from "../../drizzle/schema";
 
 export type StaffRole = Staff["role"];
+
+const POS_OWNER_EMAIL = "bearstarlab@gmail.com";
+
+export function isPosOwnerUser(user: Pick<User, "email" | "role"> | null | undefined) {
+  return user?.role === "admin" || user?.email?.trim().toLowerCase() === POS_OWNER_EMAIL;
+}
 
 export type PosPermission =
   | "dashboard.read"

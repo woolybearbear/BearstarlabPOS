@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { ownerProcedure, posProcedure, protectedProcedure, router } from "../_core/trpc";
+import { isPosOwnerUser } from "./permissions";
 import * as service from "./service";
 import { expenseCategories, isValidExpenseDate, isValidExpenseMonth } from "./expense-utils";
 import {
@@ -100,7 +101,7 @@ function checkoutCustomer(customer: Awaited<ReturnType<typeof service.createCust
 export const posRouter = router({
   auth: router({
     me: protectedProcedure.query(({ ctx }) => {
-      if (ctx.user.role === "admin") {
+      if (isPosOwnerUser(ctx.user)) {
         return {
           kind: "manus-admin" as const,
           staffId: null,
@@ -261,7 +262,7 @@ export const posRouter = router({
       )
       .query(async ({ ctx, input }) => {
         const rows = await service.listProducts(input ?? {});
-        if (ctx.user.role === "admin" || ctx.posStaff?.role !== "cashier") return rows;
+        if (isPosOwnerUser(ctx.user) || ctx.posStaff?.role !== "cashier") return rows;
         return rows.map(row => ({ ...row, cost: 0, margin: 0 }));
       }),
     get: posProcedure("catalog.write").input(z.object({ id: z.number().int().positive() })).query(({ input }) => service.getProduct(input.id)),
@@ -441,17 +442,17 @@ export const posRouter = router({
 
   shifts: router({
     current: posProcedure("shifts.current").query(({ ctx }) =>
-      service.getCurrentShift(ctx.user.role === "admin" || ctx.posStaff?.role !== "cashier" ? undefined : ctx.posStaff.staffId)
+      service.getCurrentShift(isPosOwnerUser(ctx.user) || ctx.posStaff?.role !== "cashier" ? undefined : ctx.posStaff.staffId)
     ),
     list: posProcedure("shifts.list").input(z.object({ limit: z.number().int().min(1).max(100).optional() }).optional()).query(({ ctx, input }) =>
-      service.listShifts(input?.limit, ctx.user.role === "admin" || ctx.posStaff?.role !== "cashier" ? undefined : ctx.posStaff.staffId)
+      service.listShifts(input?.limit, isPosOwnerUser(ctx.user) || ctx.posStaff?.role !== "cashier" ? undefined : ctx.posStaff.staffId)
     ),
     open: posProcedure("shifts.open")
       .input(z.object({ openingFloat: z.number().int().min(0), note: z.string().trim().max(500).optional() }))
       .mutation(({ ctx, input }) => service.openShift({ ...input, staffId: ctx.posStaff?.staffId })),
     close: posProcedure("shifts.close")
       .input(z.object({ shiftId: z.number().int().positive(), actualCash: z.number().int().min(0), note: z.string().trim().max(500).optional() }))
-      .mutation(({ ctx, input }) => service.closeShift({ ...input, staffId: ctx.posStaff?.staffId, restrictToStaff: ctx.posStaff?.role === "cashier" })),
+      .mutation(({ ctx, input }) => service.closeShift({ ...input, staffId: ctx.posStaff?.staffId, restrictToStaff: !isPosOwnerUser(ctx.user) && ctx.posStaff?.role === "cashier" })),
   }),
 
   sales: router({
